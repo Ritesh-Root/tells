@@ -171,7 +171,7 @@ def _tables(series_id, games: dict[str, _Game], valid: set[str], reverted: set[s
                 continue  # rolled back or never completed
             start, barrier, end = r.start[1], r.barrier[1], r.end[1]
             contacts = []
-            for table, eid, ts, *rest in r.rows:
+            for table, eid, ts, *rest in sorted(r.rows, key=lambda row: row[2]):  # feeds step back in time < 1 s
                 lo = start if table == "ability_events" else barrier
                 if eid in reverted or not lo <= ts <= end:
                     continue
@@ -190,7 +190,7 @@ def _tables(series_id, games: dict[str, _Game], valid: set[str], reverted: set[s
             for pid, has_op in r.loadouts.items():
                 out.add("loadouts", g, n, pid, has_op)
                 run: list[tuple] = []
-                for ts, x, y in r.samples.get(pid, []):
+                for ts, x, y in sorted(r.samples.get(pid, []), key=lambda s: s[0]):  # stable: file order breaks ties
                     if not barrier <= ts <= end:
                         continue
                     if len(run) >= 2 and run[-1][1:] == run[-2][1:] == (x, y):

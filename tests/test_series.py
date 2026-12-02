@@ -212,3 +212,27 @@ def test_null_position_is_skipped(tmp_path):
     clock["seriesState"]["games"][0]["teams"][0]["players"][0]["position"] = None  # seen in real feeds
     tables = _parse(tmp_path, envs)
     assert (1, "101", 5.0) not in _rows(tables.samples, "round_no", "player_id", "t")
+
+
+def _move_after(envs, env: dict, anchor_at: str) -> list[dict]:
+    """Place `env` in file order right after the envelope at `anchor_at`, keeping its own time."""
+    rest = [e for e in envs if e is not env]
+    i = next(i for i, e in enumerate(rest) if e["occurredAt"] == anchor_at)
+    return rest[: i + 1] + [env] + rest[i + 1 :]
+
+
+def test_samples_compressed_in_time_order(tmp_path):
+    envs = _envs(tmp_path)
+    late = copy.deepcopy(next(env for env in envs if env["occurredAt"] == _at(1, 10.0)))
+    late["occurredAt"] = _at(1, 10.5)  # 101 still at x=-4000, but filed after t=11 (real feeds step back < 1 s)
+    tables = _parse(tmp_path, _move_after([*envs, late], late, _at(1, 11.0)))
+    s101 = [(t, x) for r, p, t, x in _rows(tables.samples, "round_no", "player_id", "t", "x") if (r, p) == (1, "101")]
+    assert [t for t, _ in s101] == sorted(t for t, _ in s101)
+    assert (pytest.approx(10.5), -4000) in s101 and (pytest.approx(10.0), -4000) not in s101
+
+
+def test_life_rows_in_time_order(tmp_path):
+    envs = _envs(tmp_path)
+    revive = next(env for env in envs if env["occurredAt"] == _at(1, 20.0) and env["events"][0]["type"] == "player-revived-player")
+    tables = _parse(tmp_path, _move_after(envs, revive, _at(1, 6.0)))
+    assert _rows(tables.life, "player_id", "t", "alive") == [("101", pytest.approx(7.0), False), ("101", pytest.approx(20.0), True)]
