@@ -309,3 +309,15 @@ def test_round_over_before_later_t_has_empty_later(rich_db, tmp_path):
     assert s["medoid"] == {"game_id": "g1", "round_no": 1} and s["later"] == [] and len(s["opening"]) == 5
     later = {m["game_id"]: m["later"] for m in s["members"]}
     assert later["g1"] == [] and len(later["g2"]) == len(later["g3"]) == 5
+
+
+def test_serve_ctrl_c_exits_0_without_traceback(fixture_db_path, monkeypatch, capsys):
+    import uvicorn
+
+    def interrupted(self, sockets=None):  # uvicorn re-raises SIGINT after a graceful shutdown
+        raise KeyboardInterrupt
+
+    monkeypatch.setenv("TELLS_DB", str(fixture_db_path))
+    monkeypatch.setattr(uvicorn.Server, "run", interrupted)
+    assert main(["serve", "--no-browser", "--port", "9002"]) == 0
+    assert "Traceback" not in capsys.readouterr().err

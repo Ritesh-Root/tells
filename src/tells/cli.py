@@ -81,6 +81,8 @@ def _serve(args: argparse.Namespace) -> int:
 
     try:
         Server(uvicorn.Config(app, host="127.0.0.1", port=args.port)).run()
+    except KeyboardInterrupt:  # Ctrl-C: uvicorn shut down gracefully, then re-raised SIGINT
+        return 0
     except SystemExit as e:
         if e.code in (0, None):
             raise
