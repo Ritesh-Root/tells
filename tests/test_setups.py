@@ -1,5 +1,6 @@
 import numpy as np
 
+from tells.analysis import setups as setups_mod
 from tells.analysis.setups import cluster_setups, formation, matched_distance
 from tells.analysis.snapshots import RoundSnapshots
 
@@ -47,7 +48,9 @@ def test_cluster_two_setups_and_other():
     assert all(s.medoid in s.members for s in setups)
 
 
-def test_same_formation_setups_ranked_by_size():
+def test_same_formation_setups_ranked_by_size(monkeypatch):
+    # SITE_RADIUS caps how far a layout can move and keep its label, so pin the threshold below the shift.
+    monkeypatch.setattr(setups_mod, "CLUSTER_THRESHOLD", 600.0)
     rng = np.random.default_rng(0)
     shifted = [(x, y + 1200) for x, y in L1]  # same 2 A · 1 B · 1 C · 1 Mid label, 1200 units away
     rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([shifted] * 3 + [L1] * 4)]

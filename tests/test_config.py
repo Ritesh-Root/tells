@@ -109,7 +109,7 @@ def test_analysis_params_values():
     assert params.OPENING_MIN_T == 4.0
     assert params.LATER_T == 25.0
     assert params.SITE_RADIUS == 2000.0
-    assert params.CLUSTER_THRESHOLD == 800.0
+    assert params.CLUSTER_THRESHOLD == 1000.0
     assert params.MIN_SETUP_ROUNDS == 3
     assert params.OCC_CELL == 200.0
     assert params.OCC_MIN_COUNT == 3
