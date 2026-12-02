@@ -57,6 +57,7 @@ export function EvidenceList({ setup, selectedRound, labelledBy, onReplay }: Pro
                   <button
                     type="button"
                     className="replay"
+                    data-round={key}
                     aria-label={`Replay round ${m.round_no} vs ${m.opponent}${m.date ? `, ${m.date}` : ""}`}
                     onClick={() => onReplay(m)}
                   >

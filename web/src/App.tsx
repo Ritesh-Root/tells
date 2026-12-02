@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { getMapFrame, getMaps, getRound, getSetups, getTeams, type RoundRef } from "./api";
 import { EvidenceList, roundKey } from "./evidence/EvidenceList";
 import { MapCanvas, playerColors } from "./map/MapCanvas";
+import { Replay } from "./replay/Replay";
 import { agentName } from "./setups/SetupCard";
 import { SetupList } from "./setups/SetupList";
 
@@ -62,9 +64,13 @@ export function App() {
   const setups = useLoad(team && map && `setups:${team}:${map}`, (s) => getSetups(team ?? "", map ?? "", s));
   const list = setups.data?.setups ?? NO_SETUPS;
   const setup = list.find((s) => s.setup_id === sel.setup) ?? list[0];
-  const round = setup?.members.some((m) => roundKey(m) === sel.round) ? sel.round : null;
+  const member = setup?.members.find((m) => roundKey(m) === sel.round);
+  const round = member ? sel.round : null;
   const medoid = useLoad(setup ? `round:${roundKey(setup.medoid)}` : null, (s) =>
     getRound(setup?.medoid.game_id ?? "", setup?.medoid.round_no ?? 0, s),
+  );
+  const replay = useLoad(member ? `replay:${round}` : null, (s) =>
+    getRound(member?.game_id ?? "", member?.round_no ?? 0, s),
   );
 
   const teamName = teams.data?.find((t) => t.team_id === team)?.name ?? setups.data?.team;
@@ -94,6 +100,20 @@ export function App() {
     : "Pick a team and map to see how they set up on defense.";
 
   const onReplay = (r: RoundRef) => setSel({ team, map, setup: setup?.setup_id ?? null, round: roundKey(r) });
+  const closeReplay = () => {
+    flushSync(() => setSel({ team, map, setup: setup?.setup_id ?? null, round: null }));
+    // focus goes back to the row's Replay button instead of being lost with the closed controls
+    if (round) document.querySelector<HTMLElement>(`[data-round="${CSS.escape(round)}"]`)?.focus();
+  };
+  const replayTitle =
+    member &&
+    [
+      `Round ${member.round_no} vs ${member.opponent}`,
+      member.date,
+      member.won === null ? "—" : member.won ? "Won" : "Lost",
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <>
@@ -178,40 +198,65 @@ export function App() {
         </section>
 
         <section className="stage">
-          <h2>Positions</h2>
+          <h2>{member ? "Replay" : "Positions"}</h2>
           {frame.error && (
             <p className="error" role="alert">
               Could not draw the map: {frame.error}
             </p>
           )}
-          <div className="multiples">
-            <figure>
-              <figcaption>{openingTitle}</figcaption>
-              <MapCanvas
-                frame={frame.data}
-                stands={setup?.opening ?? []}
-                ghosts={ghosts.opening}
-                colors={colors}
-                label={
-                  what ? `Opening positions for ${what}, on the ${mapLabel}` : `Outline of the ${mapLabel}`
-                }
-              />
-            </figure>
-            <figure>
-              <figcaption>{laterTitle}</figcaption>
-              <MapCanvas
-                frame={frame.data}
-                stands={setup?.later ?? []}
-                ghosts={ghosts.later}
-                colors={colors}
-                label={
-                  what
-                    ? `Positions at 25 seconds for ${what}, on the ${mapLabel}`
-                    : `Outline of the ${mapLabel}`
-                }
-              />
-            </figure>
-          </div>
+          {member && replay.data && team ? (
+            <Replay
+              key={round}
+              detail={replay.data}
+              frame={frame.data}
+              colors={colors}
+              teamId={team}
+              title={replayTitle ?? ""}
+              onClose={closeReplay}
+            />
+          ) : member ? (
+            <div className="replay-wait">
+              {replay.error ? (
+                <p className="error" role="alert">
+                  Could not load the round: {replay.error}
+                </p>
+              ) : (
+                <p className="meta">Loading round…</p>
+              )}
+              <button type="button" className="ctl" onClick={closeReplay}>
+                Back to setup
+              </button>
+            </div>
+          ) : (
+            <div className="multiples">
+              <figure>
+                <figcaption>{openingTitle}</figcaption>
+                <MapCanvas
+                  frame={frame.data}
+                  stands={setup?.opening ?? []}
+                  ghosts={ghosts.opening}
+                  colors={colors}
+                  label={
+                    what ? `Opening positions for ${what}, on the ${mapLabel}` : `Outline of the ${mapLabel}`
+                  }
+                />
+              </figure>
+              <figure>
+                <figcaption>{laterTitle}</figcaption>
+                <MapCanvas
+                  frame={frame.data}
+                  stands={setup?.later ?? []}
+                  ghosts={ghosts.later}
+                  colors={colors}
+                  label={
+                    what
+                      ? `Positions at 25 seconds for ${what}, on the ${mapLabel}`
+                      : `Outline of the ${mapLabel}`
+                  }
+                />
+              </figure>
+            </div>
+          )}
           {setup && (
             <>
               <ul className="legend" aria-label="Players">
@@ -229,12 +274,14 @@ export function App() {
                   </li>
                 ))}
               </ul>
-              <p className="meta">
-                Solid dots: the round most typical of this setup. Faint dots: the same players in all{" "}
-                {plural(setup.rounds, "round")}.
-                {setup.later.length < setup.opening.length &&
-                  ` ${plural(setup.opening.length - setup.later.length, "player")} had died by 25 s in the typical round.`}
-              </p>
+              {!member && (
+                <p className="meta">
+                  Solid dots: the round most typical of this setup. Faint dots: the same players in all{" "}
+                  {plural(setup.rounds, "round")}.
+                  {setup.later.length < setup.opening.length &&
+                    ` ${plural(setup.opening.length - setup.later.length, "player")} had died by 25 s in the typical round.`}
+                </p>
+              )}
             </>
           )}
         </section>

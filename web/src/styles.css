@@ -431,7 +431,8 @@ td.opponent {
   min-width: 6ch;
 }
 
-.replay {
+.replay,
+.ctl {
   min-height: 28px;
   padding: 2px 6px;
   border: 1px solid var(--line);
@@ -447,6 +448,198 @@ td.opponent {
   border-color: var(--text-dim);
 }
 
+/* Replay: one larger map, a control bar, the scrubber and its event strip */
+.replay-view {
+  display: grid;
+  gap: 8px;
+}
+
+.replay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.replay-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.replay-canvas {
+  max-height: max(320px, calc(100dvh - 320px));
+}
+
+.replay-wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.replay-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ctl {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+
+.play {
+  min-width: 64px;
+}
+
+.segmented {
+  display: inline-flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented button {
+  min-height: 32px;
+  min-width: 36px;
+  margin-left: -1px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 120ms;
+}
+
+.ctl:hover,
+.segmented button:hover {
+  border-color: var(--text-dim);
+}
+
+.segmented button:first-child {
+  margin-left: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.segmented button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.segmented button[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.segmented button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.clock {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* thumb 14px wide; the timeline below is inset by half of it so marks line up with the thumb centre */
+.scrubber {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.scrubber::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--progress), var(--text-faint) var(--progress));
+}
+
+.scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.scrubber::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-faint);
+}
+
+.scrubber::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.scrubber::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.scrubber:focus-visible {
+  outline-offset: 0;
+}
+
+.timeline {
+  position: relative;
+  height: 18px;
+  margin-inline: 7px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mark {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.mark-damage {
+  width: 1px;
+  height: 6px;
+  background: var(--text-faint);
+}
+
+.mark-kill {
+  color: var(--text);
+}
+
+.mark-plant {
+  color: var(--atk);
+}
+
+.mark-snap {
+  top: 0;
+  translate: -50% 0;
+  width: 2px;
+  height: 100%;
+  background: var(--text-dim);
+}
+
 .footer {
   padding: 8px 16px;
   border-top: 1px solid var(--line);
@@ -456,7 +649,9 @@ td.opponent {
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .replay {
+  .replay,
+  .ctl,
+  .segmented button {
     transition: none;
   }
 }
