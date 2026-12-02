@@ -1,0 +1,22 @@
+# Local API requests for PyCharm's HTTP Client. Start the server first: `uv run tells serve --no-browser`.
+@host = http://127.0.0.1:8765
+@team_id = 52324
+@map = haven
+# Pick a member round from the setups response and paste its ids here.
+@game_id = GAME_ID
+@round_no = 1
+
+### Teams, most games first
+GET {{host}}/api/teams
+
+### Maps a team played
+GET {{host}}/api/maps?team_id={{team_id}}
+
+### Map frame: walkable grid, sites, spawns
+GET {{host}}/api/mapframe/{{map}}
+
+### Defensive setups for a team on a map
+GET {{host}}/api/setups?team_id={{team_id}}&map={{map}}
+
+### One round for the replay
+GET {{host}}/api/rounds/{{game_id}}/{{round_no}}

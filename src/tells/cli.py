@@ -1,10 +1,12 @@
 import argparse
 import os
 import sys
+import threading
 import time
 import unicodedata
+import webbrowser
 
-from tells.config import CacheDbError, DataDirError, cache_db, data_dir
+from tells.config import REPO_ROOT, CacheDbError, DataDirError, cache_db, data_dir
 from tells.ingest.store import IngestError, SelectionError, ingest
 
 
@@ -36,6 +38,35 @@ def _ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _port(value: str) -> int:
+    n = int(value)
+    if not 1 <= n <= 65535:
+        raise argparse.ArgumentTypeError("must be 1-65535")
+    return n
+
+
+def _serve(args: argparse.Namespace) -> int:
+    try:
+        db = cache_db()
+    except CacheDbError as e:
+        print(_safe(e), file=sys.stderr)
+        return 2
+    if not db.is_file():
+        print(_safe(f"No cache at {db}. Run `tells ingest` first."), file=sys.stderr)
+        return 2
+    import uvicorn  # deferred: `tells ingest` should not pay for the web stack
+
+    from tells.api.app import create_app
+
+    web = REPO_ROOT / "web" / "dist"
+    app = create_app(db, web if web.is_dir() else None)
+    if not args.no_browser:
+        # shortcut: fixed delay instead of a readiness signal; switch to a startup hook if the tab ever opens too early
+        threading.Timer(1.0, webbrowser.open, [f"http://127.0.0.1:{args.port}/"]).start()
+    uvicorn.run(app, host="127.0.0.1", port=args.port)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tells")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -44,6 +75,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--team", metavar="NAME", help="ingest only the series this team played")
     p.add_argument("--workers", type=_positive_int, default=os.cpu_count() or 1, metavar="N", help="worker processes (default: all cores)")
     p.set_defaults(run=_ingest)
+    p = sub.add_parser("serve", help="serve the local API (and the built front end) on 127.0.0.1")
+    p.add_argument("--port", type=_port, default=8765, help="port (default: 8765)")
+    p.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
+    p.set_defaults(run=_serve)
     args = parser.parse_args(argv)
     return args.run(args)
 
