@@ -23,6 +23,7 @@ uv run tells serve       # opens http://127.0.0.1:8765
 - The server binds `127.0.0.1` only.
 - `git config core.hooksPath .githooks` turns on the pre-commit guard that blocks data files from being committed.
 - Development: `npm --prefix web run dev` (Vite), `uv run pytest -q`, `npm --prefix web run check`.
+- Front-end dev server: run `uv run tells serve --no-browser` alongside `npm --prefix web run dev`, set `TELLS_API_PORT` to the serve port if you used `--port` (e.g. `TELLS_API_PORT=8799 npm --prefix web run dev`), and open the URL Vite prints.
 
 ## Data license
 

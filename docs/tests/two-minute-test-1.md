@@ -4,7 +4,7 @@
 
 - Team: FlyQuest Red. Map: Haven.
 - Fresh page load of the served app, nothing selected beforehand.
-- Tester has not seen the tool before.
+- Tester: the user, an active VALORANT player (spec section 12); optionally a higher-level player for a pro-level read.
 
 ## Timer
 
