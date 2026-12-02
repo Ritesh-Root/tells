@@ -4,13 +4,13 @@ import sys
 import time
 import unicodedata
 
-from tells.config import DataDirError, cache_db, data_dir
+from tells.config import CacheDbError, DataDirError, cache_db, data_dir
 from tells.ingest.store import IngestError, SelectionError, ingest
 
 
 def _safe(msg: object) -> str:
-    """Drop control characters (terminal escapes) from text that may come from the data clone; keep newlines."""
-    return "".join(c for c in str(msg) if unicodedata.category(c) != "Cc" or c == "\n")
+    """Drop control, format and line/paragraph-separator characters from text that may come from the data clone; keep newlines."""
+    return "".join(c for c in str(msg) if c == "\n" or unicodedata.category(c) not in {"Cc", "Cf", "Zl", "Zp"})
 
 
 def _positive_int(value: str) -> int:
@@ -24,7 +24,7 @@ def _ingest(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     try:
         counts = ingest(data_dir(), cache_db(), series_ids=args.series, team=args.team, workers=args.workers)
-    except (DataDirError, SelectionError) as e:
+    except (DataDirError, CacheDbError, SelectionError) as e:
         print(_safe(e), file=sys.stderr)
         return 2
     except IngestError as e:

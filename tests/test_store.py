@@ -6,6 +6,7 @@ import subprocess
 import duckdb
 import pytest
 
+from tells import config
 from tells.cli import _safe, main
 from tells.ingest import store
 from tells.ingest.store import (
@@ -152,6 +153,15 @@ def test_second_ingest_on_same_db_is_refused_while_first_holds_the_lock(tmp_path
     assert ingest(root, db, workers=1)["games"] == 1  # lock released: runs again
 
 
+def test_lock_file_that_is_a_symlink_is_not_truncated(tmp_path):
+    root = write_dataset(tmp_path / "data")
+    target = tmp_path / "precious.txt"
+    target.write_text("keep me")
+    (tmp_path / "t.duckdb.lock").symlink_to(target)
+    ingest(root, tmp_path / "t.duckdb", workers=1)
+    assert target.read_text() == "keep me"
+
+
 def test_build_file_does_not_clash_with_duckdb_spill_directory(tmp_path):
     root = write_dataset(tmp_path / "data")
     db = tmp_path / "t.duckdb"
@@ -185,14 +195,22 @@ def test_cli_rejects_non_positive_workers(value):
 
 def test_safe_strips_control_characters_but_keeps_newlines():
     assert _safe("a\x1b]52;c;ZGF0YQ==\x07b\x9bc\x7f\nd") == "a]52;c;ZGF0YQ==bc\nd"
+    assert _safe("a\u202eb\u2028c\u2029d\u200be") == "abcde"  # bidi override, line/paragraph separators, zero width
 
 
 def test_cli_error_with_escape_sequence_from_data_is_not_echoed_raw(tmp_path, monkeypatch, capsys):
     root = write_dataset(tmp_path / "data")
     csv_path = root / "val/series.csv"
-    csv_path.write_text(csv_path.read_text().replace(f"val/events_{SERIES_ID}", "../\x1b]52;c;x\x07evil"))
+    csv_path.write_text(csv_path.read_text().replace(f"val/events_{SERIES_ID}", "../\x1b]52;c;x\x07\u202e\u2028evil"))
     monkeypatch.setenv("STL_DATA_DIR", str(root))
     monkeypatch.setenv("TELLS_DB", str(tmp_path / "t.duckdb"))
     assert main(["ingest", "--workers", "1"]) == 1
     err = capsys.readouterr().err
-    assert "outside" in err and "\x1b" not in err and "\x07" not in err
+    assert "outside" in err and not {"\x1b", "\x07", "\u202e", "\u2028"} & set(err)
+
+
+def test_cli_tells_db_inside_repo_outside_cache_exits_2(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("STL_DATA_DIR", str(write_dataset(tmp_path / "data")))
+    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / "out/cache.db"))
+    assert main(["ingest", "--workers", "1"]) == 2
+    assert ".cache" in capsys.readouterr().err

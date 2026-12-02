@@ -10,6 +10,10 @@ class DataDirError(Exception):
     pass
 
 
+class CacheDbError(ValueError):
+    pass
+
+
 def data_dir() -> Path:
     root = Path(os.environ.get("STL_DATA_DIR") or REPO_ROOT.parent / DATA_DIR_NAME)
     for rel in REQUIRED_FILES:
@@ -23,5 +27,9 @@ def data_dir() -> Path:
 
 def cache_db() -> Path:
     path = Path(os.environ.get("TELLS_DB") or REPO_ROOT / ".cache" / "tells.duckdb")
+    resolved = path.resolve()
+    # inside the repo only .cache/ is git-ignored; anywhere else the DB and its sidecars could be committed
+    if resolved.is_relative_to(REPO_ROOT.resolve()) and not resolved.is_relative_to((REPO_ROOT / ".cache").resolve()):
+        raise CacheDbError(f"TELLS_DB {path} is inside the repo but not under {REPO_ROOT / '.cache'}; use a path in .cache/ or outside the repo.")
     path.parent.mkdir(parents=True, exist_ok=True)
     return path

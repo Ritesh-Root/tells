@@ -2,7 +2,7 @@ import pytest
 
 from tells import config
 from tells.analysis import params
-from tells.config import DataDirError, cache_db, data_dir
+from tells.config import CacheDbError, DataDirError, cache_db, data_dir
 
 
 def _make_layout(root):
@@ -65,6 +65,23 @@ def test_cache_db_default_is_repo_cache(monkeypatch):
     path = cache_db()
     assert path.name == "tells.duckdb"
     assert path.parent.name == ".cache"
+
+
+def test_cache_db_inside_repo_must_be_under_dot_cache(monkeypatch, tmp_path):
+    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / "out/cache.db"))
+    with pytest.raises(CacheDbError, match=r"\.cache"):
+        cache_db()
+    assert not (config.REPO_ROOT / "out").exists()
+    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / ".cache/x.duckdb"))
+    assert cache_db() == config.REPO_ROOT / ".cache/x.duckdb"
+    monkeypatch.setenv("TELLS_DB", str(tmp_path / "outside.db"))
+    assert cache_db() == tmp_path / "outside.db"
+
+
+def test_cache_db_repo_check_follows_dotdot(monkeypatch):
+    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / ".cache/../out/cache.db"))
+    with pytest.raises(CacheDbError):
+        cache_db()
 
 
 def test_analysis_params_values():

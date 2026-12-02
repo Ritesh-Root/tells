@@ -114,7 +114,7 @@ def _remove(path: Path) -> None:
 @contextmanager
 def _build_lock(db: Path) -> Iterator[None]:
     """Hold an exclusive lock on `<db>.lock` for a whole build; a second ingest on the same DB is refused."""
-    with open(db.with_name(db.name + ".lock"), "w") as lock:
+    with open(db.with_name(db.name + ".lock"), "a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
