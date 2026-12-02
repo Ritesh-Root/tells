@@ -1,0 +1,72 @@
+import type { RoundRef, Setup } from "../api";
+
+export const roundKey = (r: { game_id: string; round_no: number }) => `${r.game_id}:${r.round_no}`;
+
+type Props = {
+  setup: Setup;
+  selectedRound: string | null;
+  labelledBy: string;
+  onReplay: (round: RoundRef) => void;
+};
+
+/** The member rounds behind the selected setup, oldest first. */
+export function EvidenceList({ setup, selectedRound, labelledBy, onReplay }: Props) {
+  const medoid = roundKey(setup.medoid);
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard
+    <section className="table-wrap" aria-labelledby={labelledBy} tabIndex={0}>
+      <table aria-labelledby={labelledBy}>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Opponent</th>
+            <th scope="col" className="num">
+              Round
+            </th>
+            <th scope="col">Result</th>
+            <th scope="col" className="num">
+              Economy
+            </th>
+            <th scope="col">
+              <span className="visually-hidden">Replay</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {setup.members.map((m) => {
+            const key = roundKey(m);
+            return (
+              <tr key={key} aria-current={key === selectedRound ? "true" : undefined}>
+                <td className="date">{m.date ?? "—"}</td>
+                <td className="opponent">{m.opponent}</td>
+                <td className="num">
+                  {key === medoid && (
+                    <span className="medoid-mark" title="Drawn on the map">
+                      ●<span className="visually-hidden"> drawn on the map, round</span>{" "}
+                    </span>
+                  )}
+                  {m.round_no}
+                </td>
+                <td className={m.won ? "won" : "lost"}>{m.won ? "Won" : "Lost"}</td>
+                <td className="num">
+                  {m.loadout_value == null ? "—" : m.loadout_value.toLocaleString("en-US")}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="replay"
+                    aria-label={`Replay round ${m.round_no} vs ${m.opponent}${m.date ? `, ${m.date}` : ""}`}
+                    onClick={() => onReplay(m)}
+                  >
+                    Replay
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="meta table-note">● marks the round drawn on the map.</p>
+    </section>
+  );
+}
