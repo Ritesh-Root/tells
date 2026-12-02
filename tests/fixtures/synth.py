@@ -198,7 +198,7 @@ class _Feed:
         self.envelopes: list[dict] = []
         self._ids = itertools.count(1)
 
-    def event(self, actor, action, target, state=None, full=False, event_id=None, **extra) -> dict:
+    def event(self, actor, action, target, state=None, full=False, event_id=None, delta=None, **extra) -> dict:
         ev = {
             "id": event_id or f"evt-{next(self._ids):05d}",
             "type": f"{actor['type']}-{action}-{target['type']}",
@@ -206,6 +206,8 @@ class _Feed:
         }
         if state is not None:
             ev["seriesState"] = state
+            # shortcut: minimal delta (touched game ids only unless given), enough to carry the real field
+            ev["seriesStateDelta"] = delta or {"id": SERIES_ID, "games": [{"id": g["id"]} for g in state["games"]]}
         return ev | extra
 
     def emit(self, offset: float, *events: dict) -> None:
@@ -218,7 +220,10 @@ class _Feed:
 
 def _clock(f: _Feed, gid: str, rn: int, t: float) -> dict:
     clock = {"id": "clock-1", "type": "gameClock", "ticksBackwards": True, "currentSeconds": 100 - int(t)}
-    return f.event(_ref("game", gid, clock=clock), "set", _ref("gameClock", "clock-1", **clock), _partial(gid, rn, t))
+    return f.event(
+        _ref("game", gid, clock=clock), "set", _ref("gameClock", "clock-1", **clock), _partial(gid, rn, t),
+        delta={"id": SERIES_ID, "games": [{"id": gid, "clock": clock}]},
+    )
 
 
 def _damage(f, gid, rn, t, a, b):
@@ -322,6 +327,7 @@ def _build_feed() -> list[dict]:
     f.emit(-270, f.event(
         series, "!started", _ref("game", DEAD_GAME_ID), _series_full([]), full=True,
         revertedEventId=started["id"],
+        delta={"id": SERIES_ID, "games": [{"id": DEAD_GAME_ID, "statePath": []}]},
     ))
 
     start_game(GAME_ID, -100)

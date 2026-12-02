@@ -106,6 +106,36 @@ def test_round_one_scenario_events(tmp_path):
     assert (t, won["actor"]["id"], won["target"]["id"]) == (40.0, "200", "round-1")
 
 
+def test_every_event_with_series_state_also_has_a_delta(tmp_path):
+    for e in _events(tmp_path):
+        ev = e.event
+        assert ("seriesStateDelta" in ev) == ("seriesState" in ev)
+        if "seriesStateDelta" in ev:
+            assert ev["seriesStateDelta"]["id"] == "900001" and ev["seriesStateDelta"]["games"]
+    clock = next(e.event for e in _events(tmp_path) if e.event["type"] == "game-set-gameClock")
+    assert "currentSeconds" in clock["seriesStateDelta"]["games"][0]["clock"]
+
+
+def test_rounds_two_and_three_scripted_events_and_wins(tmp_path):
+    evs = _events(tmp_path)
+    for rn, (damage, win_t) in {2: (("101", "201", 10.0), 35.0), 3: (("201", "102", 2.0), 30.0)}.items():
+        b = BASE.timestamp() + 100 * (rn - 1)
+        window = [e for e in evs if b <= e.ts <= b + win_t + 1]
+        dmg = [e for e in window if e.event["type"] == "player-damaged-player"]
+        assert [(e.event["actor"]["id"], e.event["target"]["id"], round(e.ts - b, 3)) for e in dmg] == [damage]
+        won = [e for e in window if e.event["type"] == "team-won-round"]
+        assert [(e.event["actor"]["id"], e.event["target"]["id"], round(e.ts - b, 3)) for e in won] == [("100", f"round-{rn}", win_t)]
+        ended = [e for e in window if e.event["type"] == "game-ended-round"]
+        assert [round(e.ts - b, 3) for e in ended] == [win_t + 1]
+        xs = {}
+        for e in window:
+            if e.event["type"] == "game-set-gameClock":
+                players = [p for t in e.event["seriesState"]["games"][0]["teams"] for p in t["players"]]
+                xs[round(e.ts - b)] = next(p["position"] for p in players if p["id"] == "101")
+        assert sorted(xs) == list(range(int(win_t) + 1))
+        assert xs[10] == {"x": -4000.0, "y": 3000.0} and xs[11] == {"x": -3000.0, "y": 3000.0}
+
+
 def test_barrier_full_state_has_sides_loadout_agents_and_one_operator(tmp_path):
     barriers = [e.event for e in _events(tmp_path) if e.event["type"] == "round-ended-freezetime"]
     sides, operators = [], []
