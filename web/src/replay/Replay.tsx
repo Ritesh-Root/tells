@@ -94,9 +94,10 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
         ctx.strokeRect(x - 3, y - 3, 6, 6);
         const len = e.vx != null && e.vy != null ? Math.hypot(e.vx, e.vy) : 0;
         if (e.vx != null && e.vy != null && len > 0) {
+          const reach = AIM / (tf(1, 0)[0] - tf(0, 0)[0]); // AIM px in world units
           ctx.beginPath();
           ctx.moveTo(x, y);
-          ctx.lineTo(x + (e.vx / len) * AIM, y - (e.vy / len) * AIM); // canvas y points down
+          ctx.lineTo(...tf(e.x + (e.vx / len) * reach, e.y + (e.vy / len) * reach));
           ctx.stroke();
         }
       } else if (e.kind === "kill") {

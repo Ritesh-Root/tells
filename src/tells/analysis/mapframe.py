@@ -31,11 +31,14 @@ def site_centroids(plants_xy: np.ndarray, k: int, seed: int = 0) -> np.ndarray:
 
 
 def label_sites(centroids: np.ndarray, attacker_spawn: np.ndarray, defender_spawn: np.ndarray, flip: bool = False) -> list[str]:
-    """A, B, C... in order left to right as seen from the attacker spawn facing the defender spawn (`flip` reverses)."""
+    """A, B, C... run from the attacker's right to left, facing the defender spawn (`flip` reverses).
+
+    The game frame is left-handed (top view: +x up, +y right), so `left` below is the attacker's true left.
+    """
     forward = np.asarray(defender_spawn, dtype=float) - np.asarray(attacker_spawn, dtype=float)
     forward /= np.linalg.norm(forward)
-    right = np.array([forward[1], -forward[0]])
-    rank = np.argsort(np.argsort(np.asarray(centroids, dtype=float) @ right))
+    left = np.array([forward[1], -forward[0]])
+    rank = np.argsort(np.argsort(np.asarray(centroids, dtype=float) @ left))
     n = len(rank)
     return [string.ascii_uppercase[n - 1 - r if flip else r] for r in rank]
 

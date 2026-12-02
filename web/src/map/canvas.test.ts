@@ -52,10 +52,13 @@ test("floorPath is built once per frame and canvas size", () => {
     cols: 2,
     walkable: [1, 0, 0, 1],
   } as MapFrame;
-  const tf = (x: number, y: number): [number, number] => [x, 200 - y];
+  const tf = (x: number, y: number): [number, number] => [x, y];
   const a = floorPath(frame, tf, 200, 200);
   expect(floorPath(frame, tf, 200, 200)).toBe(a);
-  expect(rects).toHaveBeenCalledTimes(2);
+  expect(rects.mock.calls).toEqual([
+    [0, 0, 100, 100],
+    [100, 100, 100, 100],
+  ]);
   expect(floorPath(frame, tf, 300, 200)).not.toBe(a);
   expect(floorPath({ ...frame }, tf, 200, 200)).not.toBe(a);
   vi.unstubAllGlobals();

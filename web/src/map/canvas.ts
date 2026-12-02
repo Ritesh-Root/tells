@@ -111,7 +111,7 @@ export function floorPath(frame: MapFrame, tf: Transform, width: number, height:
   for (let r = 0; r < frame.rows; r++) {
     for (let c = 0; c < frame.cols; c++) {
       if (!frame.walkable[r * frame.cols + c]) continue;
-      const [x, y] = tf(min.x + c * frame.cell, min.y + (r + 1) * frame.cell);
+      const [x, y] = tf(min.x + c * frame.cell, min.y + r * frame.cell);
       path.rect(x, y, side, side);
     }
   }

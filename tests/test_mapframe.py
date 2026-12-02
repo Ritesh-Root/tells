@@ -13,7 +13,7 @@ from tells.ingest.store import ingest
 from tests.fixtures.synth import PLAYERS, write_dataset
 
 
-def test_label_sites_left_to_right():
+def test_label_sites_attacker_right_to_left():
     c = np.array([[5000, 5000], [-5000, 5000], [0, 5000]])
     assert label_sites(c, np.array([0, 0]), np.array([0, 10000])) == ["C", "A", "B"]
 
