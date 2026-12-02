@@ -12,6 +12,10 @@ from scipy.cluster.vq import kmeans2
 from tells.analysis.params import OCC_CELL, OCC_MIN_COUNT
 
 
+class MapFrameError(Exception):
+    """The map is unknown or has too little data (no spawn positions, too few plants) to draw it."""
+
+
 def occupancy(xy: np.ndarray, bounds: tuple[float, float, float, float], cell: float = OCC_CELL) -> np.ndarray:
     """Count points per grid cell. `bounds` is (min_x, min_y, max_x, max_y); row 0 is min y. Points outside are dropped."""
     min_x, min_y, max_x, max_y = bounds
@@ -53,10 +57,10 @@ def _callouts(map_name: str) -> dict:
 
 
 def build_mapframe(con: duckdb.DuckDBPyConnection, map_name: str) -> MapFrame:
-    """Frame for one map from the ingested DB. Raises KeyError if the map has no games."""
+    """Frame for one map from the ingested DB. Raises MapFrameError if the map has no games or too little data."""
     b = con.execute("SELECT min(min_x), min(min_y), max(max_x), max(max_y) FROM games WHERE map = ?", [map_name]).fetchone()
     if b[0] is None:
-        raise KeyError(map_name)
+        raise MapFrameError(f"{map_name}: no games")
     cfg = _callouts(map_name)
 
     pos = con.execute("SELECT s.x, s.y FROM samples s JOIN games g USING (game_id) WHERE g.map = ?", [map_name]).fetchnumpy()
@@ -71,13 +75,16 @@ def build_mapframe(con: duckdb.DuckDBPyConnection, map_name: str) -> MapFrame:
             [map_name, side],
         ).fetchone()
         if x is None:
-            raise ValueError(f"{map_name}: no barrier-drop positions for {side}")
+            raise MapFrameError(f"{map_name}: no barrier-drop positions for {side}")
         spawns[side] = {"x": x, "y": y}
 
-    plants = con.execute("SELECT p.x, p.y FROM plants p JOIN games g USING (game_id) WHERE g.map = ?", [map_name]).fetchnumpy()
+    # a plant whose planter had no position is stored as NaN and cannot place a site
+    plants = con.execute(
+        "SELECT p.x, p.y FROM plants p JOIN games g USING (game_id) WHERE g.map = ? AND isfinite(p.x) AND isfinite(p.y)", [map_name]
+    ).fetchnumpy()
     k = cfg.get("sites", 2)
     if len(plants["x"]) < k:
-        raise ValueError(f"{map_name}: {len(plants['x'])} plants, need at least {k} to find sites")
+        raise MapFrameError(f"{map_name}: {len(plants['x'])} plants, need at least {k} to find sites")
     centres = site_centroids(np.column_stack([plants["x"], plants["y"]]), k)
     att, dfn = (np.array([spawns[s]["x"], spawns[s]["y"]]) for s in ("attacker", "defender"))
     labels = label_sites(centres, att, dfn, cfg.get("flip", False))

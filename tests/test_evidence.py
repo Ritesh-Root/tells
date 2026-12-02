@@ -11,3 +11,7 @@ def test_interval_deterministic_and_brackets_share():
 def test_one_series_wording():
     assert evidence_text(4, 9, 1, ["Bravo"]) == "seen 4 times vs Bravo, one match"
     assert evidence_text(11, 38, 5, ["X", "Y", "X"]) == "11/38 rounds · 5 series · 2 opponents"
+
+
+def test_one_opponent_is_singular():
+    assert evidence_text(3, 3, 2, ["Bravo", "Bravo"]) == "3/3 rounds · 2 series · 1 opponent"

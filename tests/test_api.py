@@ -98,7 +98,7 @@ def test_setups_series_count(client, rich_client):
     assert (rich["series"], rich["defense_rounds"]) == (2, 6)
 
 
-def test_setups_map_without_sites_404(client):
+def test_setups_still_served_when_map_frame_is_404(client):
     # the plain fixture has one plant on haven: too few to find three sites
     assert client.get("/api/setups", params={"team_id": "100", "map": "haven"}).status_code == 200
     assert client.get("/api/mapframe/haven").status_code == 404
@@ -110,7 +110,7 @@ def test_setups_contract(rich_client):
     [s] = body["setups"]
     assert s["rounds"] == 3 and s["series"] == 2 and s["opponents"] == ["Bravo"]
     assert s["share"] == 1.0 and s["interval"] == [1.0, 1.0]
-    assert s["evidence"] == "3/3 rounds · 2 series · 1 opponents"
+    assert s["evidence"] == "3/3 rounds · 2 series · 1 opponent"
     assert s["wins"] == 1 and s["op_share"] == 1.0 and s["contact_between_share"] == 1.0
     assert s["medoid"] == {"game_id": "g1", "round_no": 1}
     assert s["setup_id"].startswith(s["formation"] + "#")
@@ -287,3 +287,25 @@ def test_serve_db_open_error_exits_2_with_one_line(fixture_db_path, monkeypatch,
     err = capsys.readouterr().err
     assert f"Could not open {fixture_db_path}: close other programs using it" in err
     assert "Traceback" not in err and err.count("\n") == 1
+
+
+def test_unexpected_mapframe_error_is_500_not_404(fixture_db_path, monkeypatch):
+    def broken(cur, map_name):
+        raise ValueError("secret detail")
+
+    monkeypatch.setattr(api_app, "build_mapframe", broken)
+    with TestClient(create_app(fixture_db_path), base_url="http://127.0.0.1", raise_server_exceptions=False) as c:
+        r = c.get("/api/mapframe/haven")
+    assert r.status_code == 500 and "secret" not in r.text
+
+
+def test_round_over_before_later_t_has_empty_later(rich_db, tmp_path):
+    db = tmp_path / "short.duckdb"
+    shutil.copy(rich_db, db)
+    with duckdb.connect(str(db)) as con:
+        con.execute("UPDATE rounds SET end_ts = barrier_ts + 20.0 WHERE game_id = 'g1' AND round_no = 1")
+    with _client(db) as c:
+        [s] = c.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()["setups"]
+    assert s["medoid"] == {"game_id": "g1", "round_no": 1} and s["later"] == [] and len(s["opening"]) == 5
+    later = {m["game_id"]: m["later"] for m in s["members"]}
+    assert later["g1"] == [] and len(later["g2"]) == len(later["g3"]) == 5

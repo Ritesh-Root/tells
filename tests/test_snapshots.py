@@ -1,5 +1,7 @@
 import math
+import shutil
 
+import duckdb
 import numpy as np
 
 from tells.analysis.snapshots import (
@@ -55,3 +57,14 @@ def test_snapshots_other_side_and_unknown(fixture_db):
     assert [s.round_no for s in snapshots_for(fixture_db, "100", "haven", "attacker")] == [2]
     assert snapshots_for(fixture_db, "100", "ascent") == []
     assert snapshots_for(fixture_db, "999", "haven") == []
+
+
+def test_round_ended_before_later_t_has_no_later_stands(fixture_db_path, tmp_path):
+    # positions after the round ended are clamped last samples, not a stand at 25 s
+    db = tmp_path / "short.duckdb"
+    shutil.copy(fixture_db_path, db)
+    con = duckdb.connect(str(db))
+    con.execute("UPDATE rounds SET end_ts = barrier_ts + 20.0 WHERE game_id = 'g1' AND round_no = 1")
+    snaps = {s.round_no: s for s in snapshots_for(con, "100", "haven")}
+    assert snaps[1].later == [] and len(snaps[1].opening) == 5
+    assert len(snaps[3].later) > 0

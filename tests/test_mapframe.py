@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from tells.analysis.mapframe import (
+    MapFrameError,
     build_mapframe,
     label_sites,
     occupancy,
@@ -54,12 +55,29 @@ def test_build_mapframe_from_synthetic_db(tmp_path):
     assert f.spawns["attacker"]["y"] == pytest.approx(att[1] / 3)
     own = [mean(team["100"], 0) * 2 + mean(team["200"], 0), mean(team["100"], 1) * 2 + mean(team["200"], 1)]
     assert (f.spawns["defender"]["x"], f.spawns["defender"]["y"]) == pytest.approx((own[0] / 3, own[1] / 3))
-    with pytest.raises(KeyError):
+    with pytest.raises(MapFrameError, match="no games"):
         build_mapframe(con, "nowhere")
 
 
 def test_build_mapframe_needs_enough_plants(tmp_path):
     db = tmp_path / "t.duckdb"
     ingest(write_dataset(tmp_path / "data"), db, workers=1)
-    with pytest.raises(ValueError, match="1 plants, need at least 3"):
+    with pytest.raises(MapFrameError, match="1 plants, need at least 3"):
         build_mapframe(duckdb.connect(str(db), read_only=True), "haven")
+
+
+def test_plant_without_position_is_ignored(tmp_path):
+    # ingest stores NaN when the planter had no position; one such plant must not break the whole map
+    db = tmp_path / "t.duckdb"
+    ingest(write_dataset(tmp_path / "data"), db, workers=1)
+    con = duckdb.connect(str(db))
+    rows = [("g1", 1, "202", 30.0, mx + dx, my) for mx, my in ((-4000, 0), (0, 4000), (4000, 0)) for dx in (-50, 0, 50)]
+    con.executemany("INSERT INTO plants VALUES (?, ?, ?, ?, ?, ?)", [*rows, ("g1", 2, "202", 30.0, float("nan"), float("nan"))])
+    f = build_mapframe(con, "haven")
+    assert [s["label"] for s in f.sites] == ["A", "B", "C"] and all(np.isfinite([s["x"], s["y"]]).all() for s in f.sites)
+
+
+def test_walkable_row_zero_is_min_y():
+    g = occupancy(np.array([[150, -950]] * 3), (-1000, -1000, 1000, 1000), cell=200)  # low y, right of centre
+    walkable = (g >= 3).astype(int).ravel().tolist()  # the frame's row-major layout
+    assert walkable.index(1) == 0 * g.shape[1] + 5

@@ -22,4 +22,5 @@ def series_interval(
 def evidence_text(k: int, n: int, n_series: int, opponents: list[str]) -> str:
     if n_series == 1:
         return f"seen {k} times vs {opponents[0]}, one match"
-    return f"{k}/{n} rounds · {n_series} series · {len(set(opponents))} opponents"
+    n_opp = len(set(opponents))
+    return f"{k}/{n} rounds · {n_series} series · {n_opp} opponent{'' if n_opp == 1 else 's'}"

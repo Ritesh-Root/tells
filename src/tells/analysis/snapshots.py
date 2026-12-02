@@ -53,9 +53,9 @@ def _stand(arrays: dict[str, np.ndarray], life: dict[str, list], t: float) -> li
     return [(pid, *position_at(a, t)) for pid, a in sorted(arrays.items()) if alive_at(life[pid], t)]
 
 
-# Rounds where ?1 played side ?3 on map ?2 (bound parameters; the fragment itself is constant).
+# Rounds where ?1 played side ?3 on map ?2, with their length (bound parameters; the fragment itself is constant).
 _SELECTED = """
-    SELECT r.game_id, r.round_no, r.first_contact_t
+    SELECT r.game_id, r.round_no, r.first_contact_t, r.end_ts - r.barrier_ts
     FROM round_teams rt
     JOIN games g USING (game_id)
     JOIN rounds r USING (game_id, round_no)
@@ -93,13 +93,15 @@ def snapshots_for(con: duckdb.DuckDBPyConnection, team_id: str, map_name: str, s
         contacts[gid, rn].append(t)
 
     out = []
-    for gid, rn, first_contact in rounds:
+    for gid, rn, first_contact, end_t in rounds:
         key = (gid, rn)
         opening_t = opening_time(first_contact)
         arrays = {pid: np.array(rows, dtype=float) for pid, rows in samples[key].items()}
 
         out.append(RoundSnapshots(
             gid, rn, team_id, opening_t, LATER_T, early_contact(first_contact),
-            any(opening_t < t for t in contacts[key]), _stand(arrays, life[key], opening_t), _stand(arrays, life[key], LATER_T),
+            any(opening_t < t for t in contacts[key]), _stand(arrays, life[key], opening_t),
+            # a round over before LATER_T has no stand there, only clamped end-of-round positions (NaN end: keep)
+            [] if end_t < LATER_T else _stand(arrays, life[key], LATER_T),
         ))
     return out

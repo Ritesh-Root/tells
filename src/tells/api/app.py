@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tells.analysis.evidence import evidence_text, series_interval
-from tells.analysis.mapframe import MapFrame, build_mapframe
+from tells.analysis.mapframe import MapFrame, MapFrameError, build_mapframe
 from tells.analysis.params import LATER_T, MIN_SETUP_ROUNDS
 from tells.analysis.setups import Setup, cluster_setups
 from tells.analysis.snapshots import (
@@ -208,7 +208,7 @@ def create_app(db_path: Path, static_dir: Path | None = None) -> FastAPI:
         with con.cursor() as cur:
             try:
                 return build_mapframe(cur, map_name)
-            except (KeyError, ValueError):  # no games, or too few plants to place the sites
+            except MapFrameError:  # no games, or too few plants to place the sites
                 raise HTTPException(404, "Unknown map or not enough data to draw it") from None
 
     @lru_cache(maxsize=256)
