@@ -14,6 +14,27 @@ export function playerColors(stands: Pick<Stand, "player_id" | "agent">[]): Map<
   return new Map(ids.map((id, i) => [id, PALETTE[i % PALETTE.length]]));
 }
 
+/** One round's colours: lineup players keep theirs; the rest take unused palette colours in agent, then id order. */
+export function roundColors(
+  lineup: Map<string, string>,
+  players: Pick<Stand, "player_id" | "agent">[],
+): Map<string, string> {
+  const colors = new Map<string, string>();
+  for (const p of players) {
+    const c = lineup.get(p.player_id);
+    if (c) colors.set(p.player_id, c);
+  }
+  const free = PALETTE.filter((c) => ![...colors.values()].includes(c));
+  const rest = players
+    .filter((p) => !colors.has(p.player_id))
+    .sort((a, b) => a.agent.localeCompare(b.agent) || a.player_id.localeCompare(b.player_id));
+  // shortcut: past five players the extras stay unassigned and draw in the neutral fallback
+  rest.forEach((p, i) => {
+    if (i < free.length) colors.set(p.player_id, free[i]);
+  });
+  return colors;
+}
+
 type Props = {
   frame: MapFrame | undefined;
   stands: Stand[];

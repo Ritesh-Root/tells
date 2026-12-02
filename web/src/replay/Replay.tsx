@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import type { MapFrame, RoundDetail, RoundEvent } from "../api";
 import { drawFloor, drawLabel, useCanvas } from "../map/canvas";
+import { roundColors } from "../map/MapCanvas";
 import { aliveAt, positionAt } from "./interpolate";
 
 const SPEEDS = [1, 2, 4];
@@ -10,8 +11,8 @@ const AIM = 14; // css px length of a cast's aim tick
 type Props = {
   detail: RoundDetail;
   frame: MapFrame | undefined;
-  /** Palette token per player of the scouted team, shared with the small multiples. */
-  colors: Map<string, string>;
+  /** Palette token per lineup player of the scouted team, shared with the small multiples. */
+  lineup: Map<string, string>;
   teamId: string;
   title: string;
   onClose: () => void;
@@ -23,7 +24,7 @@ const secs = (t: number) => `${t.toFixed(1)} s`;
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** 2D replay of one round: players over time, kills, the plant and recent ability casts, with playback controls. */
-export function Replay({ detail, frame, colors, teamId, title, onClose }: Props) {
+export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props) {
   const end = Math.max(0.1, detail.end_t);
   const clampT = (t: number) => Math.min(end, Math.max(0, t));
   const openingAt = clampT(detail.opening_t);
@@ -56,10 +57,12 @@ export function Replay({ detail, frame, colors, teamId, title, onClose }: Props)
     if (t >= end) setPlaying(false);
   }, [t, end]);
 
-  const ours = new Set(detail.players.filter((p) => p.team_id === teamId).map((p) => p.player_id));
+  const ourPlayers = detail.players.filter((p) => p.team_id === teamId);
+  const ours = new Set(ourPlayers.map((p) => p.player_id));
+  // substitutes get the palette colours the lineup leaves free, so every player in the round is distinct
+  const colors = roundColors(lineup, ourPlayers);
   const visible = detail.players.filter((p) => p.samples.length > 0 && aliveAt(p.life, t));
   const aliveOurs = visible.filter((p) => p.team_id === teamId).length;
-  const offRoster = [...ours].some((pid) => !colors.has(pid));
 
   const ref = useCanvas((pen) => {
     const tf = frame && drawFloor(pen, frame);
@@ -229,10 +232,9 @@ export function Replay({ detail, frame, colors, teamId, title, onClose }: Props)
         Positions are event-sampled (about 1.6 s apart); movement between samples is interpolated.
       </p>
       <p className="meta">
-        Filled dots: the scouted team
-        {offRoster && " (white: a player not in the lineup drawn on the setup maps)"}; hollow dots: opponents.
-        ✕ kill, ◆ plant, small square with a tick: an ability cast and where it aimed. On the timeline, short
-        ticks are hits and the two tall ticks are the Opening and {detail.later_t} s snapshots.
+        Filled dots: the scouted team; hollow dots: opponents. ✕ kill, ◆ plant, small square with a tick: an
+        ability cast and where it aimed. On the timeline, short ticks are hits and the two tall ticks are the
+        Opening and {detail.later_t} s snapshots.
       </p>
     </div>
   );

@@ -209,7 +209,7 @@ export function App() {
               key={round}
               detail={replay.data}
               frame={frame.data}
-              colors={colors}
+              lineup={colors}
               teamId={team}
               title={replayTitle ?? ""}
               onClose={closeReplay}
