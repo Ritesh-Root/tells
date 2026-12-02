@@ -234,6 +234,56 @@ def test_serve_binds_loopback(fixture_db_path, monkeypatch):
 
     seen = {}
     monkeypatch.setenv("TELLS_DB", str(fixture_db_path))
-    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: seen.update(kw))
+    monkeypatch.setattr(uvicorn.Server, "run", lambda self, sockets=None: seen.update(host=self.config.host, port=self.config.port))
     assert main(["serve", "--no-browser", "--port", "9001"]) == 0
     assert (seen["host"], seen["port"]) == ("127.0.0.1", 9001)
+
+
+def test_serve_port_in_use_exits_without_opening_browser(fixture_db_path, monkeypatch, capsys):
+    import socket
+    import webbrowser
+
+    opened = []
+    monkeypatch.setenv("TELLS_DB", str(fixture_db_path))
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        assert main(["serve", "--port", str(port)]) == 2
+    assert f"Could not start the server on 127.0.0.1:{port}" in capsys.readouterr().err
+    assert opened == []
+
+
+def test_serve_opens_browser_once_started(fixture_db_path, monkeypatch):
+    import socket
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    opened, done = [], threading.Event()
+    monkeypatch.setenv("TELLS_DB", str(fixture_db_path))
+    monkeypatch.setattr(webbrowser, "open", lambda url: (opened.append(url), done.set()))
+
+    async def stop_at_once(self):  # start, then shut down instead of serving forever
+        assert self.started
+
+    monkeypatch.setattr(uvicorn.Server, "main_loop", stop_at_once)
+    with socket.socket() as probe:  # a port that was free a moment ago
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    assert main(["serve", "--port", str(port)]) == 0
+    assert done.wait(5) and opened == [f"http://127.0.0.1:{port}/"]
+
+
+def test_serve_db_open_error_exits_2_with_one_line(fixture_db_path, monkeypatch, capsys):
+    def held(*_a, **_kw):
+        raise duckdb.IOException("Could not set lock on file: Conflicting lock is held")
+
+    monkeypatch.setenv("TELLS_DB", str(fixture_db_path))
+    monkeypatch.setattr(api_app.duckdb, "connect", held)
+    assert main(["serve", "--no-browser"]) == 2
+    err = capsys.readouterr().err
+    assert f"Could not open {fixture_db_path}: close other programs using it" in err
+    assert "Traceback" not in err and err.count("\n") == 1

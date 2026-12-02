@@ -1,7 +1,7 @@
 import csv
-import fcntl
 import shutil
 import subprocess
+import sys
 
 import duckdb
 import pytest
@@ -145,10 +145,9 @@ def test_second_ingest_on_same_db_is_refused_while_first_holds_the_lock(tmp_path
     db = tmp_path / "t.duckdb"
     ingest(root, db, workers=1)
     before = db.read_bytes()
-    with open(tmp_path / "t.duckdb.lock", "w") as held:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with pytest.raises(IngestError, match="another"):
-            ingest(root, db, workers=1)
+    # the held lock is a separate open of the lock file, as a second process would make
+    with store._build_lock(db), pytest.raises(IngestError, match="another"):
+        ingest(root, db, workers=1)
     assert db.read_bytes() == before
     assert ingest(root, db, workers=1)["games"] == 1  # lock released: runs again
 
@@ -214,3 +213,25 @@ def test_cli_tells_db_inside_repo_outside_cache_exits_2(tmp_path, monkeypatch, c
     monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / "out/cache.duckdb"))
     assert main(["ingest", "--workers", "1"]) == 2
     assert ".cache" in capsys.readouterr().err
+
+
+def test_cli_and_store_import_without_fcntl():
+    # Windows has no fcntl: `tells ingest` and `tells serve` must still import
+    code = "import sys; sys.modules['fcntl'] = None; import tells.cli, tells.ingest.store; print('ok')"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert (out.returncode, out.stdout.strip()) == (0, "ok"), out.stderr
+
+
+def test_cli_ingest_db_held_open_exits_2(tmp_path, monkeypatch, capsys):
+    # Windows refuses to replace a file another process (e.g. `tells serve`) has open
+    def held(src, dst):
+        raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+
+    db = tmp_path / "t\x1b[31m.duckdb"
+    monkeypatch.setenv("STL_DATA_DIR", str(write_dataset(tmp_path / "data")))
+    monkeypatch.setenv("TELLS_DB", str(db))
+    monkeypatch.setattr(store.os, "replace", held)
+    assert main(["ingest", "--workers", "1"]) == 2
+    err = capsys.readouterr().err
+    assert "Close tells serve (or any program using" in err and "and run ingest again" in err and "\x1b" not in err
+    assert not db.exists() and not db.with_name(db.name + ".building").exists()

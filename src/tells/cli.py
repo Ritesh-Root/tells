@@ -7,7 +7,6 @@ import unicodedata
 import webbrowser
 
 from tells.config import REPO_ROOT, CacheDbError, DataDirError, cache_db, data_dir
-from tells.ingest.store import IngestError, SelectionError, ingest
 
 
 def _safe(msg: object) -> str:
@@ -23,10 +22,17 @@ def _positive_int(value: str) -> int:
 
 
 def _ingest(args: argparse.Namespace) -> int:
+    from tells.ingest.store import (  # deferred: keeps `serve` light
+        DbInUseError,
+        IngestError,
+        SelectionError,
+        ingest,
+    )
+
     started = time.perf_counter()
     try:
         counts = ingest(data_dir(), cache_db(), series_ids=args.series, team=args.team, workers=args.workers)
-    except (DataDirError, CacheDbError, SelectionError) as e:
+    except (DataDirError, CacheDbError, SelectionError, DbInUseError) as e:
         print(_safe(e), file=sys.stderr)
         return 2
     except IngestError as e:
@@ -54,16 +60,32 @@ def _serve(args: argparse.Namespace) -> int:
     if not db.is_file():
         print(_safe(f"No cache at {db}. Run `tells ingest` first."), file=sys.stderr)
         return 2
+    import duckdb
     import uvicorn  # deferred: `tells ingest` should not pay for the web stack
 
     from tells.api.app import create_app
 
     web = REPO_ROOT / "web" / "dist"
-    app = create_app(db, web if web.is_dir() else None)
-    if not args.no_browser:
-        # shortcut: fixed delay instead of a readiness signal; switch to a startup hook if the tab ever opens too early
-        threading.Timer(1.0, webbrowser.open, [f"http://127.0.0.1:{args.port}/"]).start()
-    uvicorn.run(app, host="127.0.0.1", port=args.port)
+    try:
+        app = create_app(db, web if web.is_dir() else None)
+    except duckdb.Error:
+        print(_safe(f"Could not open {db}: close other programs using it"), file=sys.stderr)
+        return 2
+    url = f"http://127.0.0.1:{args.port}/"
+
+    class Server(uvicorn.Server):
+        async def startup(self, sockets=None) -> None:
+            await super().startup(sockets)  # exits on a bind failure, before the tab could open
+            if self.started and not args.no_browser:
+                threading.Thread(target=webbrowser.open, args=[url], daemon=True).start()
+
+    try:
+        Server(uvicorn.Config(app, host="127.0.0.1", port=args.port)).run()
+    except SystemExit as e:
+        if e.code in (0, None):
+            raise
+        print(f"Could not start the server on 127.0.0.1:{args.port}. Is another program using the port? Try --port.", file=sys.stderr)
+        return 2
     return 0
 
 

@@ -1,7 +1,6 @@
 """Rebuild the DuckDB cache from the data repo: one worker process per series, one writer in the parent."""
 
 import csv
-import fcntl
 import os
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -47,6 +46,10 @@ class SelectionError(Exception):
 
 class IngestError(Exception):
     """One or more series could not be ingested."""
+
+
+class DbInUseError(Exception):
+    """The new DB was built but could not replace the old one, which another program holds open (Windows)."""
 
 
 def _read_csv(path: Path) -> list[dict]:
@@ -114,12 +117,29 @@ def _remove(path: Path) -> None:
 @contextmanager
 def _build_lock(db: Path) -> Iterator[None]:
     """Hold an exclusive lock on `<db>.lock` for a whole build; a second ingest on the same DB is refused."""
+    busy = IngestError("another tells ingest is running for this DB")
     with open(db.with_name(db.name + ".lock"), "a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise IngestError("another tells ingest is running for this DB") from None
-        yield
+        if os.name == "nt":
+            import msvcrt  # Windows only: fcntl does not exist there
+
+            lock.seek(0)  # every process locks the same first byte
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                raise busy from None
+            try:
+                yield
+            finally:
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl  # POSIX only: a top-level import breaks Windows
+
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise busy from None
+            yield
 
 
 def ingest(
@@ -174,8 +194,12 @@ def ingest(
             _remove(tmp)
             raise
         con.close()
-        _remove(db.with_name(db.name + ".wal"))  # a leftover log must not replay onto the new file
-        os.replace(tmp, db)
+        try:
+            _remove(db.with_name(db.name + ".wal"))  # a leftover log must not replay onto the new file
+            os.replace(tmp, db)
+        except PermissionError:
+            _remove(tmp)
+            raise DbInUseError(f"Close tells serve (or any program using {db}) and run ingest again") from None
         return counts
 
 
