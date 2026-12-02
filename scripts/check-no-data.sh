@@ -18,7 +18,7 @@ trap 'rm -f "$paths"' EXIT
 bad=0
 while IFS= read -r -d '' path; do
   base="${path##*/}"
-  if [[ "$path" =~ \.(zst|jsonl|parquet|sqlite|duckdb)$ ]] \
+  if [[ "$path" =~ \.(zst|jsonl|parquet|sqlite|duckdb)(\.|-|$) ]] \
     || [[ "$path" == *stl-hackathon-2026-grid-starter* ]] \
     || [[ "$base" =~ ^(series|games|rosters|players|teams|tournaments|characters)\.csv$ ]]; then
     printf '%s\n' "$path"

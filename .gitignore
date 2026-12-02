@@ -5,8 +5,10 @@ stl-hackathon-2026-grid-starter/
 # Derived data built from the licensed data
 *.parquet
 *.sqlite
+*.sqlite-*
+*.sqlite.*
 *.duckdb
-*.duckdb.wal
+*.duckdb.*
 .cache/
 # Tooling
 .venv/

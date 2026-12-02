@@ -1,8 +1,11 @@
 """Rebuild the DuckDB cache from the data repo: one worker process per series, one writer in the parent."""
 
 import csv
+import fcntl
 import os
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import contextmanager
 from pathlib import Path
 
 import duckdb
@@ -108,12 +111,23 @@ def _remove(path: Path) -> None:
     path.with_name(path.name + ".wal").unlink(missing_ok=True)
 
 
+@contextmanager
+def _build_lock(db: Path) -> Iterator[None]:
+    """Hold an exclusive lock on `<db>.lock` for a whole build; a second ingest on the same DB is refused."""
+    with open(db.with_name(db.name + ".lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise IngestError("another tells ingest is running for this DB") from None
+        yield
+
+
 def ingest(
     data: Path, db: Path, *, series_ids: list[str] | None = None, team: str | None = None, workers: int = os.cpu_count() or 1
 ) -> dict[str, int]:
     """Rebuild `db` from `data` (all val series, or those selected by id and/or team) and return row counts per table.
 
-    Builds `<db>.tmp` and renames it over `db` only after every series succeeded; failed series raise
+    Builds `<db>.building` (not `.tmp`: DuckDB spills to `<db>.tmp`) under a lock and renames it over `db` only after every series succeeded; failed series raise
     `IngestError` naming each one, leaving the old DB untouched.
     """
     series = _select_series(data, series_ids, team)
@@ -127,41 +141,42 @@ def ingest(
             supp = _inside(data, s["ability_supplement"], s["series_id"]) if s["ability_supplement"] else None
             jobs[s["series_id"]] = (_inside(data, s["file"], s["series_id"]), supp, frozenset(valid[s["series_id"]]))
 
-    tmp = db.with_name(db.name + ".tmp")
-    _remove(tmp)
-    con = duckdb.connect(str(tmp))
-    try:
-        _create(con)
-        sids = [s["series_id"] for s in series]
-        lookup = {
-            "series": {"series_id": sids, "event": [s["event"] for s in series], "scheduled_start": [s["scheduled_start"] for s in series]},
-            "teams": {"team_id": [], "name": []},
-        }
-        for t in _read_csv(data / "meta/teams.csv"):
-            if t["title"] == "val":
-                lookup["teams"]["team_id"].append(t["team_id"])
-                lookup["teams"]["name"].append(t["name"])
-        for name, schema in LOOKUPS.items():
-            _insert(con, name, schema, _arrays(lookup[name], schema))
-
-        failed = _run(con, jobs, workers)
-        if failed:
-            raise IngestError("ingest failed for series: " + "; ".join(f"{sid} ({msg})" for sid, msg in sorted(failed.items())))
-        con.execute(
-            "INSERT INTO casts SELECT c.grid_event_id, c.game_id, a.round_no, c.player_id, c.ability, a.t, "
-            "c.x, c.y, c.z, c.vx, c.vy, c.vz, c.quality "
-            "FROM casts_raw c JOIN ability_events a ON a.grid_event_id = c.grid_event_id AND a.game_id = c.game_id"
-        )
-        con.execute("DROP TABLE casts_raw")
-        counts = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in TABLES}  # t from TABLES
-    except BaseException:
-        con.close()
+    with _build_lock(db):
+        tmp = db.with_name(db.name + ".building")
         _remove(tmp)
-        raise
-    con.close()
-    _remove(db.with_name(db.name + ".wal"))  # a leftover log must not replay onto the new file
-    os.replace(tmp, db)
-    return counts
+        con = duckdb.connect(str(tmp))
+        try:
+            _create(con)
+            sids = [s["series_id"] for s in series]
+            lookup = {
+                "series": {"series_id": sids, "event": [s["event"] for s in series], "scheduled_start": [s["scheduled_start"] for s in series]},
+                "teams": {"team_id": [], "name": []},
+            }
+            for t in _read_csv(data / "meta/teams.csv"):
+                if t["title"] == "val":
+                    lookup["teams"]["team_id"].append(t["team_id"])
+                    lookup["teams"]["name"].append(t["name"])
+            for name, schema in LOOKUPS.items():
+                _insert(con, name, schema, _arrays(lookup[name], schema))
+
+            failed = _run(con, jobs, workers)
+            if failed:
+                raise IngestError("ingest failed for series: " + "; ".join(f"{sid} ({msg})" for sid, msg in sorted(failed.items())))
+            con.execute(
+                "INSERT INTO casts SELECT c.grid_event_id, c.game_id, a.round_no, c.player_id, c.ability, a.t, "
+                "c.x, c.y, c.z, c.vx, c.vy, c.vz, c.quality "
+                "FROM casts_raw c JOIN ability_events a ON a.grid_event_id = c.grid_event_id AND a.game_id = c.game_id"
+            )
+            con.execute("DROP TABLE casts_raw")
+            counts = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in TABLES}  # t from TABLES
+        except BaseException:
+            con.close()
+            _remove(tmp)
+            raise
+        con.close()
+        _remove(db.with_name(db.name + ".wal"))  # a leftover log must not replay onto the new file
+        os.replace(tmp, db)
+        return counts
 
 
 def _run(con: duckdb.DuckDBPyConnection, jobs: dict[str, tuple], workers: int) -> dict[str, str]:
@@ -179,11 +194,12 @@ def _run(con: duckdb.DuckDBPyConnection, jobs: dict[str, tuple], workers: int) -
             except Exception as e:  # noqa: BLE001 - any failure is reported with its series id
                 failed[sid] = f"{type(e).__name__}: {e}"
         return failed
-    with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as pool:
+    with ProcessPoolExecutor(max_workers=min(workers, os.cpu_count() or 1, len(jobs))) as pool:
         futures = {pool.submit(_load_series, *args): sid for sid, args in jobs.items()}
         for fut in as_completed(futures):
+            sid = futures.pop(fut)  # drop the future so its result is freed once stored
             try:
                 store(fut.result())
             except Exception as e:  # noqa: BLE001 - any failure is reported with its series id
-                failed[futures[fut]] = f"{type(e).__name__}: {e}"
+                failed[sid] = f"{type(e).__name__}: {e}"
     return failed

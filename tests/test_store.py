@@ -1,9 +1,13 @@
+import csv
+import fcntl
+import shutil
 import subprocess
 
 import duckdb
 import pytest
 
-from tells.cli import main
+from tells.cli import _safe, main
+from tells.ingest import store
 from tells.ingest.store import (
     SCHEMA,
     IngestError,
@@ -47,7 +51,7 @@ def test_failed_series_fails_run_with_id_and_keeps_old_db(tmp_path):
     ingest(root, db, workers=1)
     before = db.read_bytes()
     (root / f"val/events_{SERIES_ID}_grid.jsonl.zst").write_bytes(b"not zstd")
-    (tmp_path / "t.duckdb.tmp").write_bytes(b"stale")
+    (tmp_path / "t.duckdb.building").write_bytes(b"stale")
     with pytest.raises(IngestError, match=SERIES_ID):
         ingest(root, db, workers=1)
     assert db.read_bytes() == before
@@ -56,9 +60,9 @@ def test_failed_series_fails_run_with_id_and_keeps_old_db(tmp_path):
 def test_stale_tmp_does_not_break_rebuild(tmp_path):
     root = write_dataset(tmp_path / "data")
     db = tmp_path / "t.duckdb"
-    (tmp_path / "t.duckdb.tmp").write_bytes(b"stale garbage")
+    (tmp_path / "t.duckdb.building").write_bytes(b"stale garbage")
     assert ingest(root, db, workers=1)["games"] == 1
-    assert not (tmp_path / "t.duckdb.tmp").exists()
+    assert not (tmp_path / "t.duckdb.building").exists()
     assert ingest(root, db, workers=1)["games"] == 1  # rebuild replaces, never appends
     assert duckdb.connect(str(db), read_only=True).execute("select count(*) from games").fetchone() == (1,)
 
@@ -104,3 +108,91 @@ def test_cli_failed_series_exits_1_naming_series(tmp_path, monkeypatch, capsys):
 def test_ingest_missing_data_dir_exit_code(tmp_path, monkeypatch):
     monkeypatch.setenv("STL_DATA_DIR", str(tmp_path))
     assert subprocess.run(["uv", "run", "tells", "ingest"], check=False, capture_output=True).returncode == 2
+
+
+def _add_second_series(root):
+    """Copy the synthetic series as 900002 (same game id) so two jobs exist."""
+    feed = f"val/events_{SERIES_ID}_grid.jsonl.zst"
+    supp = f"val-ability-supplements/{SERIES_ID}.jsonl.zst"
+    new_feed, new_supp = feed.replace(SERIES_ID, "900002"), supp.replace(SERIES_ID, "900002")
+    shutil.copy(root / feed, root / new_feed)
+    shutil.copy(root / supp, root / new_supp)
+    for name, edit in (
+        ("val/series.csv", lambda r: r | {"series_id": "900002", "file": new_feed, "ability_supplement": new_supp}),
+        ("meta/games.csv", lambda r: r | {"series_id": "900002"}),
+    ):
+        with open(root / name, newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        with open(root / name, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows([*rows, edit(rows[0])])
+    return root / new_feed
+
+
+def test_failed_series_in_process_pool_names_only_the_failing_series(tmp_path):
+    root = write_dataset(tmp_path / "data")
+    _add_second_series(root).write_bytes(b"not zstd")
+    with pytest.raises(IngestError, match="900002") as exc:
+        ingest(root, tmp_path / "t.duckdb", workers=2)
+    assert SERIES_ID not in str(exc.value)
+    assert not (tmp_path / "t.duckdb").exists()
+
+
+def test_second_ingest_on_same_db_is_refused_while_first_holds_the_lock(tmp_path):
+    root = write_dataset(tmp_path / "data")
+    db = tmp_path / "t.duckdb"
+    ingest(root, db, workers=1)
+    before = db.read_bytes()
+    with open(tmp_path / "t.duckdb.lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(IngestError, match="another"):
+            ingest(root, db, workers=1)
+    assert db.read_bytes() == before
+    assert ingest(root, db, workers=1)["games"] == 1  # lock released: runs again
+
+
+def test_build_file_does_not_clash_with_duckdb_spill_directory(tmp_path):
+    root = write_dataset(tmp_path / "data")
+    db = tmp_path / "t.duckdb"
+    (tmp_path / "t.duckdb.tmp").mkdir()  # DuckDB's default spill dir for t.duckdb
+    (tmp_path / "t.duckdb.tmp" / "leftover").write_text("x")
+    assert ingest(root, db, workers=1)["games"] == 1
+    assert (tmp_path / "t.duckdb.tmp" / "leftover").exists()
+
+
+def test_workers_are_clamped_to_cores_and_jobs(tmp_path, monkeypatch):
+    root = write_dataset(tmp_path / "data")
+    _add_second_series(root)
+    seen = []
+
+    class Recording(store.ProcessPoolExecutor):
+        def __init__(self, max_workers=None, **kw):
+            seen.append(max_workers)
+            super().__init__(max_workers=max_workers, **kw)
+
+    monkeypatch.setattr(store, "ProcessPoolExecutor", Recording)
+    ingest(root, tmp_path / "t.duckdb", workers=10_000)
+    assert seen == [2]  # two jobs, many more cores
+
+
+@pytest.mark.parametrize("value", ["0", "-3", "x"])
+def test_cli_rejects_non_positive_workers(value):
+    with pytest.raises(SystemExit) as exc:
+        main(["ingest", "--workers", value])
+    assert exc.value.code == 2
+
+
+def test_safe_strips_control_characters_but_keeps_newlines():
+    assert _safe("a\x1b]52;c;ZGF0YQ==\x07b\x9bc\x7f\nd") == "a]52;c;ZGF0YQ==bc\nd"
+
+
+def test_cli_error_with_escape_sequence_from_data_is_not_echoed_raw(tmp_path, monkeypatch, capsys):
+    root = write_dataset(tmp_path / "data")
+    csv_path = root / "val/series.csv"
+    csv_path.write_text(csv_path.read_text().replace(f"val/events_{SERIES_ID}", "../\x1b]52;c;x\x07evil"))
+    monkeypatch.setenv("STL_DATA_DIR", str(root))
+    monkeypatch.setenv("TELLS_DB", str(tmp_path / "t.duckdb"))
+    assert main(["ingest", "--workers", "1"]) == 1
+    err = capsys.readouterr().err
+    assert "outside" in err and "\x1b" not in err and "\x07" not in err

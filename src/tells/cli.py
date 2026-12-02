@@ -2,9 +2,22 @@ import argparse
 import os
 import sys
 import time
+import unicodedata
 
 from tells.config import DataDirError, cache_db, data_dir
 from tells.ingest.store import IngestError, SelectionError, ingest
+
+
+def _safe(msg: object) -> str:
+    """Drop control characters (terminal escapes) from text that may come from the data clone; keep newlines."""
+    return "".join(c for c in str(msg) if unicodedata.category(c) != "Cc" or c == "\n")
+
+
+def _positive_int(value: str) -> int:
+    n = int(value)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return n
 
 
 def _ingest(args: argparse.Namespace) -> int:
@@ -12,10 +25,10 @@ def _ingest(args: argparse.Namespace) -> int:
     try:
         counts = ingest(data_dir(), cache_db(), series_ids=args.series, team=args.team, workers=args.workers)
     except (DataDirError, SelectionError) as e:
-        print(e, file=sys.stderr)
+        print(_safe(e), file=sys.stderr)
         return 2
     except IngestError as e:
-        print(e, file=sys.stderr)
+        print(_safe(e), file=sys.stderr)
         return 1
     for table, n in counts.items():
         print(f"{table}: {n}")
@@ -29,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("ingest", help="rebuild the DuckDB cache from the data repo")
     p.add_argument("--series", action="extend", nargs="+", metavar="ID", help="ingest only these series")
     p.add_argument("--team", metavar="NAME", help="ingest only the series this team played")
-    p.add_argument("--workers", type=int, default=os.cpu_count() or 1, metavar="N", help="worker processes (default: all cores)")
+    p.add_argument("--workers", type=_positive_int, default=os.cpu_count() or 1, metavar="N", help="worker processes (default: all cores)")
     p.set_defaults(run=_ingest)
     args = parser.parse_args(argv)
     return args.run(args)
