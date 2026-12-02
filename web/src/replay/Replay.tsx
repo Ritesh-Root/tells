@@ -23,6 +23,19 @@ const at = (e: RoundEvent) => Math.max(0, e.t);
 const secs = (t: number) => `${t.toFixed(1)} s`;
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+/** Colours for the scouted team in one round: the lineup's, then free palette colours for the other active players. */
+export function replayColors(
+  lineup: Map<string, string>,
+  detail: Pick<RoundDetail, "players">,
+  teamId: string,
+) {
+  // only players with positions this round, so an absent lineup player does not hold a colour back
+  return roundColors(
+    lineup,
+    detail.players.filter((p) => p.team_id === teamId && p.samples.length > 0),
+  );
+}
+
 /** 2D replay of one round: players over time, kills, the plant and recent ability casts, with playback controls. */
 export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props) {
   const end = Math.max(0.1, detail.end_t);
@@ -57,10 +70,9 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
     if (t >= end) setPlaying(false);
   }, [t, end]);
 
-  const ourPlayers = detail.players.filter((p) => p.team_id === teamId);
-  const ours = new Set(ourPlayers.map((p) => p.player_id));
+  const ours = new Set(detail.players.filter((p) => p.team_id === teamId).map((p) => p.player_id));
   // substitutes get the palette colours the lineup leaves free, so every player in the round is distinct
-  const colors = roundColors(lineup, ourPlayers);
+  const colors = replayColors(lineup, detail, teamId);
   const visible = detail.players.filter((p) => p.samples.length > 0 && aliveAt(p.life, t));
   const aliveOurs = visible.filter((p) => p.team_id === teamId).length;
 

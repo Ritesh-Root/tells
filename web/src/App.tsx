@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { getMapFrame, getMaps, getRound, getSetups, getTeams, type RoundRef } from "./api";
 import { EvidenceList, roundKey } from "./evidence/EvidenceList";
-import { MapCanvas, playerColors } from "./map/MapCanvas";
+import { dotColor, MapCanvas, setupColors } from "./map/MapCanvas";
 import { Replay } from "./replay/Replay";
 import { agentName } from "./setups/SetupCard";
 import { SetupList } from "./setups/SetupList";
@@ -79,7 +79,8 @@ export function App() {
     document.title = teamName && map ? `${teamName} on ${title(map)} | Tells` : "Tells";
   }, [team, map, setup, setups.data, sel.setup, round, teamName]);
 
-  const colors = useMemo(() => playerColors(list.flatMap((s) => [...s.opening, ...s.later])), [list]);
+  // colours belong to the selected setup's lineup, so its five players are always distinct
+  const colors = useMemo(() => (setup ? setupColors(setup) : new Map<string, string>()), [setup]);
   const ghosts = useMemo(
     () => ({
       opening: setup?.members.flatMap((m) => m.opening) ?? [],
@@ -91,6 +92,8 @@ export function App() {
   const openingT = medoid.data?.opening_t;
   const openingTitle = openingT != null && openingT >= 0 ? `Opening · t=${openingT.toFixed(1)}s` : "Opening";
   const laterTitle = `Later · ${medoid.data?.later_t ?? 25} s`;
+  // the API sends no later stands for a medoid round that was over before the later snapshot
+  const medoidEndedEarly = medoid.data != null && medoid.data.end_t < medoid.data.later_t;
   const what = setup ? `setup ${setup.formation}, ${plural(setup.rounds, "round")}` : null;
   const mapLabel = map ? `map of ${title(map)}` : "map";
 
@@ -191,7 +194,6 @@ export function App() {
             <SetupList
               data={d}
               selectedId={setup?.setup_id ?? null}
-              colors={colors}
               onSelect={(id) => setSel({ team, map, setup: id, round: null })}
             />
           )}
@@ -250,10 +252,11 @@ export function App() {
                   colors={colors}
                   label={
                     what
-                      ? `Positions at 25 seconds for ${what}, on the ${mapLabel}`
+                      ? `Positions at 25 seconds for ${what}, on the ${mapLabel}${medoidEndedEarly ? "; the typical round ended before 25 seconds" : ""}`
                       : `Outline of the ${mapLabel}`
                   }
                 />
+                {medoidEndedEarly && <p className="meta">Medoid round ended before 25 s</p>}
               </figure>
             </div>
           )}
@@ -264,7 +267,7 @@ export function App() {
                   <li key={p.player_id}>
                     <span
                       className="swatch"
-                      style={{ background: `var(${colors.get(p.player_id) ?? "--text-faint"})` }}
+                      style={{ background: `var(${dotColor(colors, p.player_id)})` }}
                     />
                     <span className="legend-name">{p.name}</span>
                     <span className="meta">
@@ -278,7 +281,9 @@ export function App() {
                 <p className="meta">
                   Solid dots: the round most typical of this setup. Faint dots: the same players in all{" "}
                   {plural(setup.rounds, "round")}.
-                  {setup.later.length < setup.opening.length &&
+                  {medoid.data &&
+                    !medoidEndedEarly &&
+                    setup.later.length < setup.opening.length &&
                     ` ${plural(setup.opening.length - setup.later.length, "player")} had died by 25 s in the typical round.`}
                 </p>
               )}

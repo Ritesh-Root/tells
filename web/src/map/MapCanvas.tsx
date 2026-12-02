@@ -1,18 +1,26 @@
-import type { Dot, MapFrame, Stand } from "../api";
+import type { Dot, MapFrame, Setup, Stand } from "../api";
 import { drawFloor, drawLabel, useCanvas } from "./canvas";
 
 const PALETTE = ["--p1", "--p2", "--p3", "--p4", "--p5"];
 
-/** Stable colour token per player: sorted by agent, then player id. */
+/** Stable colour token per player: sorted by agent, then player id; past five players get none (never a repeat). */
 export function playerColors(stands: Pick<Stand, "player_id" | "agent">[]): Map<string, string> {
   const agents = new Map<string, string>();
   for (const s of stands) if (!agents.has(s.player_id)) agents.set(s.player_id, s.agent);
   const ids = [...agents]
     .sort(([a, aa], [b, ba]) => aa.localeCompare(ba) || a.localeCompare(b))
     .map(([id]) => id);
-  // shortcut: a sixth player (roster change) reuses a colour; add tokens if substitutes become common.
-  return new Map(ids.map((id, i) => [id, PALETTE[i % PALETTE.length]]));
+  return new Map(ids.slice(0, PALETTE.length).map((id, i) => [id, PALETTE[i]]));
 }
+
+/** Colours of one setup: its medoid lineup only, so the five are distinct; a player may differ between setups. */
+export function setupColors(setup: Pick<Setup, "opening" | "later">): Map<string, string> {
+  return playerColors([...setup.opening, ...setup.later]);
+}
+
+/** A player's colour token; anyone outside the lineup (e.g. a substitute's ghost) draws neutral. */
+export const dotColor = (colors: Map<string, string>, playerId: string) =>
+  colors.get(playerId) ?? "--text-faint";
 
 /** One round's colours: lineup players keep theirs; the rest take unused palette colours in agent, then id order. */
 export function roundColors(
@@ -49,7 +57,7 @@ export function MapCanvas({ frame, stands, ghosts, colors, label }: Props) {
     const tf = frame && drawFloor(pen, frame);
     if (!tf) return;
     const { ctx, token } = pen;
-    const color = (pid: string) => token(colors.get(pid) ?? "--text-faint");
+    const color = (pid: string) => token(dotColor(colors, pid));
     ctx.globalAlpha = 0.22;
     for (const g of ghosts) {
       const [x, y] = tf(g.x, g.y);

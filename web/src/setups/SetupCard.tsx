@@ -1,4 +1,5 @@
 import type { Setup } from "../api";
+import { dotColor, setupColors } from "../map/MapCanvas";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 export const agentName = (agent: string) => agent.charAt(0).toUpperCase() + agent.slice(1);
@@ -27,28 +28,39 @@ type Props = {
   setup: Setup;
   selected: boolean;
   axisMax: number;
-  colors: Map<string, string>;
   onSelect: () => void;
 };
 
-export function SetupCard({ setup, selected, axisMax, colors, onSelect }: Props) {
+export function SetupCard({ setup, selected, axisMax, onSelect }: Props) {
   const [lo, hi] = setup.interval;
   const of = (share: number) => `${Math.round(share * setup.rounds)} of ${setup.rounds}`;
+  // the selected card's colours match the map, which draws the selected setup's lineup
+  const colors = setupColors(setup);
+  const decided = setup.members.filter((m) => m.won !== null).length;
   return (
     <button type="button" className="card" aria-pressed={selected} onClick={onSelect}>
       <span className="formation">{setup.formation}</span>
-      <span className="share-row">
-        <span className="share">{pct(setup.share)}</span>
-        <Whisker share={setup.share} interval={setup.interval} axisMax={axisMax} />
-        <span className="interval" title="95% interval, resampling whole series">
-          <span className="visually-hidden">, 95% interval </span>
-          {Math.round(lo * 100)}–{pct(hi)}
-        </span>
-      </span>
-      <span className="evidence-text">{setup.evidence}</span>
+      {setup.series === 1 ? (
+        // one series is one match: say so in words; a share would overstate it
+        <span className="evidence-text">{setup.evidence}</span>
+      ) : (
+        <>
+          <span className="share-row">
+            <span className="share">{pct(setup.share)}</span>
+            <Whisker share={setup.share} interval={setup.interval} axisMax={axisMax} />
+            <span className="interval" title="95% interval, resampling whole series">
+              <span className="visually-hidden">, 95% interval </span>
+              {Math.round(lo * 100)}–{pct(hi)}
+            </span>
+          </span>
+          <span className="evidence-text">{setup.evidence}</span>
+        </>
+      )}
       <span className="facts">
         <span>
-          Won {setup.wins} of {setup.rounds}
+          {decided < setup.members.length
+            ? `Won ${setup.wins} of ${decided} decided`
+            : `Won ${setup.wins} of ${setup.rounds}`}
         </span>
         <span>Operator in {of(setup.op_share)}</span>
         <span>Contact before 25 s in {of(setup.contact_between_share)}</span>
@@ -56,10 +68,7 @@ export function SetupCard({ setup, selected, axisMax, colors, onSelect }: Props)
       <span className="agents">
         {setup.opening.map((p) => (
           <span key={p.player_id} className="agent">
-            <span
-              className="swatch"
-              style={{ background: `var(${colors.get(p.player_id) ?? "--text-faint"})` }}
-            />
+            <span className="swatch" style={{ background: `var(${dotColor(colors, p.player_id)})` }} />
             {agentName(p.agent)}
           </span>
         ))}

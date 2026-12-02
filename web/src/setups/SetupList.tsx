@@ -4,12 +4,11 @@ import { SetupCard } from "./SetupCard";
 type Props = {
   data: SetupsResponse;
   selectedId: string | null;
-  colors: Map<string, string>;
   onSelect: (setupId: string) => void;
 };
 
 /** Ranked setup cards, or the API's reason with the counts behind it. */
-export function SetupList({ data, selectedId, colors, onSelect }: Props) {
+export function SetupList({ data, selectedId, onSelect }: Props) {
   if (data.reason || data.setups.length === 0) {
     return (
       <div className="reason">
@@ -36,7 +35,6 @@ export function SetupList({ data, selectedId, colors, onSelect }: Props) {
               setup={s}
               selected={s.setup_id === selectedId}
               axisMax={axisMax}
-              colors={colors}
               onSelect={() => onSelect(s.setup_id)}
             />
           </li>
