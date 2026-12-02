@@ -13,6 +13,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi import Path as PathParam
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tells.analysis.evidence import evidence_text, series_interval
 from tells.analysis.mapframe import MapFrame, build_mapframe
@@ -184,7 +185,10 @@ def create_app(db_path: Path, static_dir: Path | None = None) -> FastAPI:
         yield
         con.close()
 
-    app = FastAPI(title="Tells", lifespan=lifespan)
+    # no Swagger/ReDoc pages: they load scripts from a CDN, and nothing here needs them
+    app = FastAPI(title="Tells", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    # DNS rebinding: a page on another name that resolves to 127.0.0.1 is refused before any route or static file
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
 
     # Endpoints run in a thread pool and a DuckDB connection is not thread-safe: each call takes its own cursor.
     def rows(sql: str, params: list) -> list[tuple]:

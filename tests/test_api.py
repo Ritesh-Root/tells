@@ -4,19 +4,25 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
+from tells.api import app as api_app
 from tells.api.app import create_app
 from tells.cli import main
 from tests.fixtures.synth import PLAYERS
 
 
+def _client(db, static_dir=None) -> TestClient:
+    # the server only answers loopback Host headers; TestClient's default is "testserver"
+    return TestClient(create_app(db, static_dir), base_url="http://127.0.0.1")
+
+
 @pytest.fixture(scope="module")
 def client(fixture_db_path):
-    with TestClient(create_app(fixture_db_path)) as c:
+    with _client(fixture_db_path) as c:
         yield c
 
 
 @pytest.fixture(scope="module")
-def rich_client(fixture_db_path, tmp_path_factory):
+def rich_db(fixture_db_path, tmp_path_factory):
     """The fixture DB plus copies of game g1 (g2 same series, g3 a later series) and plants in three clusters,
     so team 100 has three eligible defensive rounds on haven (round 1 of each game) and the map has sites."""
     db = tmp_path_factory.mktemp("rich") / "r.duckdb"
@@ -36,7 +42,12 @@ def rich_client(fixture_db_path, tmp_path_factory):
     rows = [("g1", 1, "202", 30.0, mx + dx, my) for mx, my in ((-4000, 0), (0, 4000), (4000, 0)) for dx in (-50, 0, 50)]
     con.executemany("INSERT INTO plants VALUES (?, ?, ?, ?, ?, ?)", rows)
     con.close()
-    with TestClient(create_app(db)) as c:
+    return db
+
+
+@pytest.fixture(scope="module")
+def rich_client(rich_db):
+    with _client(rich_db) as c:
         yield c
 
 
@@ -162,9 +173,32 @@ def test_sql_injection_string_is_plain_404(client):
 
 def test_static_dir_served_after_api(fixture_db_path, tmp_path):
     (tmp_path / "index.html").write_text("<p>tells</p>")
-    with TestClient(create_app(fixture_db_path, tmp_path)) as c:
+    with _client(fixture_db_path, tmp_path) as c:
         assert c.get("/").text == "<p>tells</p>"
         assert c.get("/api/teams").status_code == 200
+
+
+def test_rebound_host_is_refused(fixture_db_path, tmp_path):
+    # DNS rebinding: a page on another name that resolves to 127.0.0.1 must not read the API or the app
+    (tmp_path / "index.html").write_text("<p>tells</p>")
+    with _client(fixture_db_path, tmp_path) as c:
+        evil = {"host": "evil.example:8765"}
+        assert c.get("/api/teams", headers=evil).status_code == 400
+        assert c.get("/", headers=evil).status_code == 400
+        for host in ("127.0.0.1:8765", "localhost:8765", "[::1]:8765"):
+            assert c.get("/api/teams", headers={"host": host}).status_code == 200
+
+
+def test_no_api_docs(client):
+    assert [client.get(u).status_code for u in ("/docs", "/redoc", "/openapi.json")] == [404, 404, 404]
+
+
+def test_setups_no_recurring_setup(rich_db, monkeypatch):
+    # fresh app: the module-scoped client may already have the real result cached
+    monkeypatch.setattr(api_app, "cluster_setups", lambda rounds, sites: ([], [r for r in rounds if not r.early_contact][1:]))
+    with _client(rich_db) as c:
+        body = c.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()
+    assert (body["reason"], body["setups"], body["other_rounds"], body["defense_rounds"]) == ("No recurring setup yet", [], 2, 6)
 
 
 def test_serve_without_db_exits_2(tmp_path, monkeypatch, capsys):
