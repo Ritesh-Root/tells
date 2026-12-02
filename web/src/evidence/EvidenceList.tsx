@@ -47,7 +47,9 @@ export function EvidenceList({ setup, selectedRound, labelledBy, onReplay }: Pro
                   )}
                   {m.round_no}
                 </td>
-                <td className={m.won ? "won" : "lost"}>{m.won ? "Won" : "Lost"}</td>
+                <td className={m.won === null ? undefined : m.won ? "won" : "lost"}>
+                  {m.won === null ? "—" : m.won ? "Won" : "Lost"}
+                </td>
                 <td className="num">
                   {m.loadout_value == null ? "—" : m.loadout_value.toLocaleString("en-US")}
                 </td>

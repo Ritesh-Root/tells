@@ -82,6 +82,22 @@ def test_setups_unknown_map_404(client):
     assert client.get("/api/setups", params={"team_id": "100", "map": "notamap"}).status_code == 404
 
 
+def test_setups_unknown_winner_is_null(rich_client):
+    # R23: a round with no winner serialises won: null; the win count still treats it as not won (R15)
+    [s] = rich_client.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()["setups"]
+    g3 = next(m for m in s["members"] if m["game_id"] == "g3")
+    assert g3["won"] is None
+    assert s["wins"] == 1
+
+
+def test_setups_series_count(client, rich_client):
+    # R24: distinct series over all of the team's defensive rounds on the map, early-contact rounds included
+    plain = client.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()
+    rich = rich_client.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()
+    assert (plain["series"], plain["reason"]) == (1, "Not enough defensive rounds")
+    assert (rich["series"], rich["defense_rounds"]) == (2, 6)
+
+
 def test_setups_map_without_sites_404(client):
     # the plain fixture has one plant on haven: too few to find three sites
     assert client.get("/api/setups", params={"team_id": "100", "map": "haven"}).status_code == 200
@@ -105,7 +121,7 @@ def test_setups_contract(rich_client):
     assert {p["player_id"] for p in s["later"]} == {"101", "102", "103", "104", "105"}  # 101 revived at 20 s
     members = s["members"]
     assert [(m["game_id"], m["date"]) for m in members] == [("g1", "2026-09-02"), ("g2", "2026-09-02"), ("g3", "2026-09-10")]
-    assert [m["won"] for m in members] == [False, True, False]
+    assert [m["won"] for m in members] == [False, True, None]  # g3 has no winner
     assert members[2]["loadout_value"] is None
     m = members[0]
     assert set(m) == {"game_id", "round_no", "series_id", "date", "opponent", "won", "loadout_value", "early_contact", "opening", "later"}

@@ -31,7 +31,8 @@ export type RoundRef = {
   series_id: string;
   date: string | null;
   opponent: string;
-  won: boolean;
+  /** null when the round has no recorded winner. */
+  won: boolean | null;
   loadout_value: number | null;
   early_contact: boolean;
   opening: Dot[];
@@ -60,6 +61,8 @@ export type SetupsResponse = {
   team: string;
   map: string;
   defense_rounds: number;
+  /** Distinct series across those defensive rounds. */
+  series: number;
   excluded_early_contact: number;
   other_rounds: number;
   reason: string | null;

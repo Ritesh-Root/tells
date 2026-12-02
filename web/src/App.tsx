@@ -90,7 +90,7 @@ export function App() {
 
   const d = setups.data;
   const scope = d
-    ? `${d.team} · ${title(d.map)} · on defense · ${d.defense_rounds} defensive rounds (${d.excluded_early_contact} early-contact excluded)`
+    ? `${d.team} · ${title(d.map)} · on defense · ${d.defense_rounds} defensive rounds (${d.excluded_early_contact} early-contact excluded) · ${d.series} series`
     : "Pick a team and map to see how they set up on defense.";
 
   const onReplay = (r: RoundRef) => setSel({ team, map, setup: setup?.setup_id ?? null, round: roundKey(r) });

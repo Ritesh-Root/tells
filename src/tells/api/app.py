@@ -29,16 +29,22 @@ from tells.analysis.snapshots import (
 
 Name = Annotated[str, Query(min_length=1, max_length=64)]
 
-# Defensive rounds of team ?2 on map ?3 with series, date, opponent, whether ?1 (the same team) won, and economy.
+# Defensive rounds of team ?2 on map ?3 with series, date, opponent, whether ?1 (the same team) won (NULL when the
+# round has no winner), and economy.
 _ROUND_META = """
     SELECT r.game_id, r.round_no, g.series_id, left(s.scheduled_start, 10), coalesce(t.name, o.team_id, 'unknown'),
-           coalesce(r.winner_team_id = ?, false), rt.loadout_value
+           r.winner_team_id = ?, rt.loadout_value
     FROM round_teams rt
     JOIN games g USING (game_id)
     JOIN rounds r USING (game_id, round_no)
     LEFT JOIN series s ON s.series_id = g.series_id
     LEFT JOIN round_teams o ON o.game_id = rt.game_id AND o.round_no = rt.round_no AND o.team_id <> rt.team_id
     LEFT JOIN teams t ON t.team_id = o.team_id
+    WHERE rt.team_id = ? AND g.map = ? AND rt.side = 'defender'
+"""
+# Distinct series over all of team ?1's defensive rounds on map ?2 (the defense_rounds scope, early contact included).
+_DEFENSE_SERIES = """
+    SELECT count(DISTINCT g.series_id) FROM round_teams rt JOIN games g USING (game_id) JOIN rounds r USING (game_id, round_no)
     WHERE rt.team_id = ? AND g.map = ? AND rt.side = 'defender'
 """
 _PLAYERS = "SELECT p.game_id, p.player_id, p.name, p.agent FROM players p JOIN games g USING (game_id) WHERE p.team_id = ? AND g.map = ?"
@@ -98,7 +104,8 @@ def _setup(s: Setup, eligible: list[RoundSnapshots], meta: dict, players: dict, 
     return {
         "setup_id": s.setup_id, "formation": s.formation, "rounds": k, "series": n_series, "opponents": opponents,
         "share": k / len(eligible), "interval": [lo, hi], "evidence": evidence_text(k, len(eligible), n_series, opponents),
-        "wins": sum(row["won"] for row in rows), "medoid": {"game_id": gid, "round_no": rn},
+        # an unknown winner (won is None) counts as not won
+        "wins": sum(row["won"] is True for row in rows), "medoid": {"game_id": gid, "round_no": rn},
         "opening": stand(s.medoid.opening), "later": stand(s.medoid.later),
         "op_share": sum(_key(r) in op_rounds for r in members) / k,
         "contact_between_share": sum(r.contact_between for r in members) / k,
@@ -114,6 +121,7 @@ def _setups(cur: duckdb.DuckDBPyConnection, team_id: str, map_name: str, frame) 
     eligible = [r for r in rounds if not r.early_contact]
     body = {
         "team": name[0] if name else team_id, "map": map_name, "defense_rounds": len(rounds),
+        "series": cur.execute(_DEFENSE_SERIES, [team_id, map_name]).fetchone()[0],
         "excluded_early_contact": len(rounds) - len(eligible), "other_rounds": len(eligible), "reason": None, "setups": [],
     }
     if len(eligible) < MIN_SETUP_ROUNDS:
