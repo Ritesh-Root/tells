@@ -1,0 +1,32 @@
+[project]
+name = "tells"
+version = "0.1.0"
+description = "Pre-match VALORANT scouting from GRID match data, local only."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.14.*"
+dependencies = [
+    "duckdb==2.0.1",
+    "fastapi==0.165.0",
+    "uvicorn==0.54.0",
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+]
+
+[project.scripts]
+tells = "tells.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "httpx==0.28.1",
+]
+
+[build-system]
+requires = ["uv_build==0.13.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
