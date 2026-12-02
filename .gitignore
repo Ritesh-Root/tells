@@ -17,9 +17,6 @@ dist/
 __pycache__/
 .DS_Store
 # IDE and tooling state
-.idea/workspace.xml
-.idea/shelf/
-.idea/usage.statistics.xml
-.idea/dataSources.local.xml
-.idea/dataSources/
+.idea/*
+!.idea/runConfigurations/
 graphify-out/
