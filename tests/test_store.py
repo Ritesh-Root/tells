@@ -211,6 +211,6 @@ def test_cli_error_with_escape_sequence_from_data_is_not_echoed_raw(tmp_path, mo
 
 def test_cli_tells_db_inside_repo_outside_cache_exits_2(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("STL_DATA_DIR", str(write_dataset(tmp_path / "data")))
-    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / "out/cache.db"))
+    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / "out/cache.duckdb"))
     assert main(["ingest", "--workers", "1"]) == 2
     assert ".cache" in capsys.readouterr().err

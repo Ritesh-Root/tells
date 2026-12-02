@@ -27,6 +27,9 @@ def data_dir() -> Path:
 
 def cache_db() -> Path:
     path = Path(os.environ.get("TELLS_DB") or REPO_ROOT / ".cache" / "tells.duckdb")
+    # every file we create next to it (.lock, .building, .wal) is then covered by .gitignore and the data guard
+    if not path.name.lower().endswith(".duckdb"):
+        raise CacheDbError(f"TELLS_DB {path} must end in .duckdb.")
     resolved = path.resolve()
     # inside the repo only .cache/ is git-ignored; anywhere else the DB and its sidecars could be committed
     if resolved.is_relative_to(REPO_ROOT.resolve()) and not resolved.is_relative_to((REPO_ROOT / ".cache").resolve()):

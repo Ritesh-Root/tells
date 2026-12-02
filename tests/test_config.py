@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from tells import config
@@ -68,19 +70,37 @@ def test_cache_db_default_is_repo_cache(monkeypatch):
 
 
 def test_cache_db_inside_repo_must_be_under_dot_cache(monkeypatch, tmp_path):
-    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / "out/cache.db"))
+    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / "out/cache.duckdb"))
     with pytest.raises(CacheDbError, match=r"\.cache"):
         cache_db()
     assert not (config.REPO_ROOT / "out").exists()
     monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / ".cache/x.duckdb"))
     assert cache_db() == config.REPO_ROOT / ".cache/x.duckdb"
-    monkeypatch.setenv("TELLS_DB", str(tmp_path / "outside.db"))
-    assert cache_db() == tmp_path / "outside.db"
+    monkeypatch.setenv("TELLS_DB", str(tmp_path / "outside.duckdb"))
+    assert cache_db() == tmp_path / "outside.duckdb"
 
 
 def test_cache_db_repo_check_follows_dotdot(monkeypatch):
-    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / ".cache/../out/cache.db"))
+    monkeypatch.setenv("TELLS_DB", str(config.REPO_ROOT / ".cache/../out/cache.duckdb"))
     with pytest.raises(CacheDbError):
+        cache_db()
+
+
+def test_cache_db_requires_duckdb_suffix(monkeypatch, tmp_path):
+    monkeypatch.setenv("TELLS_DB", str(tmp_path / "cache.db"))
+    with pytest.raises(CacheDbError, match=r"\.duckdb"):
+        cache_db()
+    monkeypatch.setenv("TELLS_DB", str(tmp_path / "X.DUCKDB"))
+    assert cache_db() == tmp_path / "X.DUCKDB"
+
+
+_SWAPPED_REPO = str(config.REPO_ROOT).swapcase()
+
+
+@pytest.mark.skipif(not os.path.exists(_SWAPPED_REPO), reason="case-sensitive file system")
+def test_cache_db_in_repo_with_other_casing_still_needs_duckdb_suffix(monkeypatch):
+    monkeypatch.setenv("TELLS_DB", _SWAPPED_REPO + "/out/cache.db")
+    with pytest.raises(CacheDbError, match=r"\.duckdb"):
         cache_db()
 
 
