@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import type { Dot, MapFrame, Setup, Stand } from "../api";
-import { drawFloor, drawLabel, useCanvas } from "./canvas";
+import { drawDot, drawFloor, drawLabel, useCanvas } from "./canvas";
 
 const PALETTE = ["--p1", "--p2", "--p3", "--p4", "--p5"];
 
@@ -49,10 +50,15 @@ type Props = {
   ghosts: Dot[];
   colors: Map<string, string>;
   label: string;
+  /** View tag over the panel, e.g. "Opening · t=6.4s". */
+  title: string;
+  /** Replays the sweep line whenever it changes (the selected setup's id). */
+  sweep?: string;
+  children?: ReactNode;
 };
 
 /** One map panel: silhouette, sites, spawns, faint member dots and the medoid's players. */
-export function MapCanvas({ frame, stands, ghosts, colors, label }: Props) {
+export function MapCanvas({ frame, stands, ghosts, colors, label, title, sweep, children }: Props) {
   const ref = useCanvas((pen) => {
     const tf = frame && drawFloor(pen, frame);
     if (!tf) return;
@@ -63,23 +69,29 @@ export function MapCanvas({ frame, stands, ghosts, colors, label }: Props) {
       const [x, y] = tf(g.x, g.y);
       ctx.fillStyle = color(g.player_id);
       ctx.beginPath();
-      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.arc(x, y, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
 
     for (const s of stands) {
       const [x, y] = tf(s.x, s.y);
-      ctx.beginPath();
-      ctx.arc(x, y, 6, 0, Math.PI * 2);
-      ctx.fillStyle = color(s.player_id);
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = token("--bg");
-      ctx.stroke();
+      drawDot(pen, x, y, color(s.player_id));
       drawLabel(pen, s.agent.slice(0, 2).toUpperCase() + (s.has_operator ? " Op" : ""), x, y);
     }
   });
 
-  return <canvas ref={ref} className="map-canvas" role="img" aria-label={label} />;
+  return (
+    <figure className="map-panel">
+      <figcaption className="view-tag">
+        <span>{title}</span>
+      </figcaption>
+      <div className="map-frame chamfer">
+        <canvas ref={ref} className="map-canvas" role="img" aria-label={label} />
+        {/* remounted per setup, so its one-shot CSS animation runs again */}
+        <span key={sweep} className="sweep" aria-hidden="true" />
+      </div>
+      {children}
+    </figure>
+  );
 }

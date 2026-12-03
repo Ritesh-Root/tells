@@ -111,7 +111,7 @@ export function App() {
   const mapLabel = map ? `map of ${title(map)}` : "map";
 
   const d = setups.data;
-  // drawn as a breadcrumb; the separators come from CSS
+  // drawn as a breadcrumb: CSS draws the "//" before each crumb after the first; screen readers hear " · "
   const scope = d && [
     d.team,
     title(d.map),
@@ -146,9 +146,11 @@ export function App() {
         </h1>
         <p className="scope">
           {scope
-            ? scope.map((part) => (
-                <span key={part} className="crumb">
-                  {part}{" "}
+            ? scope.map((part, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the four parts are positional and two may be equal
+                <span key={i} className="crumb">
+                  {i > 0 && <span className="visually-hidden"> · </span>}
+                  {part}
                 </span>
               ))
             : "Pick a team and map to see how they set up on defense."}
@@ -247,7 +249,7 @@ export function App() {
               onClose={closeReplay}
             />
           ) : member ? (
-            <div className="replay-wait">
+            <div className="replay-wait chamfer">
               {replay.error ? (
                 <p className="error chamfer" role="alert">
                   Could not load the round: {replay.error}
@@ -255,39 +257,38 @@ export function App() {
               ) : (
                 <p className="meta">Loading round…</p>
               )}
-              <button type="button" className="ctl" onClick={closeReplay}>
+              <button type="button" className="ctl chamfer-sm" onClick={closeReplay}>
                 Back to setup
               </button>
             </div>
           ) : (
             <div className="multiples">
-              <figure>
-                <figcaption>{openingTitle}</figcaption>
-                <MapCanvas
-                  frame={frame.data}
-                  stands={setup?.opening ?? []}
-                  ghosts={ghosts.opening}
-                  colors={colors}
-                  label={
-                    what ? `Opening positions for ${what}, on the ${mapLabel}` : `Outline of the ${mapLabel}`
-                  }
-                />
-              </figure>
-              <figure>
-                <figcaption>{laterTitle}</figcaption>
-                <MapCanvas
-                  frame={frame.data}
-                  stands={setup?.later ?? []}
-                  ghosts={ghosts.later}
-                  colors={colors}
-                  label={
-                    what
-                      ? `Positions at 25 seconds for ${what}, on the ${mapLabel}${medoidEndedEarly ? "; the typical round ended before 25 seconds" : ""}`
-                      : `Outline of the ${mapLabel}`
-                  }
-                />
+              <MapCanvas
+                frame={frame.data}
+                stands={setup?.opening ?? []}
+                ghosts={ghosts.opening}
+                colors={colors}
+                title={openingTitle}
+                sweep={setup?.setup_id}
+                label={
+                  what ? `Opening positions for ${what}, on the ${mapLabel}` : `Outline of the ${mapLabel}`
+                }
+              />
+              <MapCanvas
+                frame={frame.data}
+                stands={setup?.later ?? []}
+                ghosts={ghosts.later}
+                colors={colors}
+                title={laterTitle}
+                sweep={setup?.setup_id}
+                label={
+                  what
+                    ? `Positions at 25 seconds for ${what}, on the ${mapLabel}${medoidEndedEarly ? "; the typical round ended before 25 seconds" : ""}`
+                    : `Outline of the ${mapLabel}`
+                }
+              >
                 {medoidEndedEarly && <p className="meta">Medoid round ended before 25 s</p>}
-              </figure>
+              </MapCanvas>
             </div>
           )}
           {setup && (

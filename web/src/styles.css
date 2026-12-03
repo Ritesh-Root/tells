@@ -236,7 +236,8 @@ th,
   flex: 1 1 320px;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 2px 0;
+  /* a column gap only spaces items on the same line, so a wrapped line starts flush */
+  gap: 2px 0.6em;
   min-width: 0;
   padding-block: 10px;
   font-size: 12px;
@@ -244,10 +245,10 @@ th,
   text-align: right;
 }
 
-/* trailing, so a wrapped line ends on a separator instead of starting with one */
-.crumb:not(:last-child)::after {
+/* leading, so no line ever ends on a dangling separator */
+.crumb + .crumb::before {
   content: "//" / "";
-  margin-inline: 0.6em;
+  margin-right: 0.6em;
   color: var(--accent);
 }
 
@@ -546,25 +547,24 @@ select option {
   border-radius: 0;
 }
 
-/* Empty and no-result panels: the reason over a faint line drawing */
+/* Empty and no-result panels: the line drawing as a banner, the reason and counts beneath it */
 .empty {
   display: grid;
-  align-content: end;
+  align-content: start;
   gap: 4px;
-  min-height: 168px;
-  padding: 18px 18px 16px;
+  padding: 0 18px 16px;
   background: var(--surface);
 }
 
+/* cropped to the drawing's band (the art is 16:9 with empty margins) */
 .empty-art {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
+  width: calc(100% + 36px);
+  height: auto;
+  aspect-ratio: 2.4;
+  margin: 0 -18px 6px;
   object-fit: cover;
   mix-blend-mode: screen;
-  opacity: 0.5;
+  opacity: 0.85;
   pointer-events: none;
 }
 
@@ -589,30 +589,90 @@ select option {
   color: var(--text);
 }
 
-/* Map small multiples */
+/* Map panels: a red view tag over a chamfered frame; the canvas fills the frame, which sets the size */
 .multiples {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
+  gap: 16px 12px;
 }
 
-figure {
+.map-panel {
   display: grid;
-  gap: 6px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
   min-width: 0;
 }
 
-figcaption {
-  font-weight: 600;
+.map-panel > .meta {
+  margin-top: 6px;
+}
+
+.view-tag {
+  display: flex;
+}
+
+.view-tag > span {
+  padding: 3px 18px 1px 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: italic 700 15px / 1.25 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+
+.map-frame {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--bg);
 }
 
 .map-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  aspect-ratio: 1;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
+  height: 100%;
+}
+
+/* One red line crosses the panel when the selected setup changes; static (hidden) under reduced motion */
+.sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-left: 2px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sweep {
+    animation: sweep 180ms linear;
+  }
+}
+
+@keyframes sweep {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 1;
+    translate: 100% 0;
+  }
+}
+
+/* From three columns up the panels sit side by side and take the column's height */
+@media (min-width: 1200px) {
+  .multiples {
+    flex: 1 1 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 260px;
+  }
+
+  .map-frame {
+    aspect-ratio: auto;
+  }
 }
 
 .legend {
@@ -752,17 +812,7 @@ td.opponent {
   background: var(--surface-2);
 }
 
-.ctl {
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  transition: border-color 120ms;
-}
-
-/* Replay: one larger map, a control bar, the scrubber and its event strip */
+/* Replay: one larger map, a chamfered control bar, the scrubber and its event strip */
 .replay-view {
   display: grid;
   gap: 8px;
@@ -777,11 +827,11 @@ td.opponent {
 }
 
 .replay-title {
-  font-size: 15px;
-  font-weight: 600;
+  font: 700 20px / 1.2 var(--font-display);
+  letter-spacing: 0.02em;
 }
 
-.replay-canvas {
+.replay-frame {
   max-height: max(320px, calc(100dvh - 320px));
 }
 
@@ -791,8 +841,7 @@ td.opponent {
   justify-items: center;
   gap: 8px;
   aspect-ratio: 1;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  background: var(--surface);
 }
 
 .replay-bar {
@@ -800,15 +849,60 @@ td.opponent {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 8px;
+  background: var(--surface);
 }
 
+/* Hairline chamfered buttons (the frame comes from .chamfer-sm) that turn red-outlined on hover.
+   Sentence case on purpose: Chrome folds text-transform into the accessible name. */
 .ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   min-height: 32px;
-  padding: 4px 10px;
+  padding: 4px 11px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 15px / 1 var(--font-display);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.ctl:hover {
+  --frame: var(--accent);
+}
+
+.ctl:active {
+  --frame: var(--accent-press);
 }
 
 .play {
-  min-width: 64px;
+  --frame: var(--accent);
+  min-width: 84px;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background-color 120ms;
+}
+
+.play:hover,
+.play:active {
+  --frame: var(--accent-press);
+  background: var(--accent-press);
+}
+
+/* on a red fill a red ring would vanish and a navy one at the edge merges with the bar,
+   so focus is a navy line 2px inside the edge, with red on both sides */
+.play:focus-visible {
+  --frame: var(--accent);
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    inset 0 0 0 4px var(--on-accent);
+}
+
+.play-icon {
+  flex: none;
+  fill: currentColor;
 }
 
 .segmented {
@@ -817,55 +911,58 @@ td.opponent {
   margin: 0;
   padding: 0;
   border: 0;
+  background: var(--surface-2);
 }
 
 .segmented button {
   min-height: 32px;
-  min-width: 36px;
-  margin-left: -1px;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
+  min-width: 40px;
+  padding: 4px 9px;
+  border: 0;
+  background: transparent;
+  box-shadow: inset 1px 0 0 var(--line);
   color: var(--text);
-  font: inherit;
+  font: 500 12px / 1 var(--font-mono);
+  letter-spacing: 0.06em;
   cursor: pointer;
-  transition: border-color 120ms;
+  transition: background-color 120ms;
 }
 
-.ctl:hover,
-.segmented button:hover {
-  border-color: var(--text-dim);
+.segmented button:where(:hover:not([aria-pressed="true"])) {
+  background: var(--surface);
 }
 
 .segmented button:first-child {
-  margin-left: 0;
-  border-radius: 4px 0 0 4px;
-}
-
-.segmented button:last-child {
-  border-radius: 0 4px 4px 0;
+  box-shadow: none;
 }
 
 .segmented button[aria-pressed="true"] {
-  position: relative;
-  border-color: var(--accent);
   background: var(--accent);
-  color: var(--bg);
-  font-weight: 600;
+  color: var(--on-accent);
+  font-weight: 700;
 }
 
+/* the group is clipped, so focus is an inset ring: red on navy, a navy line inside the red when selected */
 .segmented button:focus-visible {
-  position: relative;
-  z-index: 1;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.segmented button[aria-pressed="true"]:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    inset 0 0 0 4px var(--on-accent);
 }
 
 .clock {
   margin-left: auto;
-  font-size: 12px;
+  padding-right: 4px;
+  font: 500 12px / 1 var(--font-mono);
+  letter-spacing: 0.06em;
   color: var(--text-dim);
 }
 
-/* thumb 14px wide; the timeline below is inset by half of it so marks line up with the thumb centre */
+/* thumb 8px wide; the timeline below is inset by half of it so marks line up with the thumb centre */
 .scrubber {
   appearance: none;
   display: block;
@@ -878,39 +975,36 @@ td.opponent {
 
 .scrubber::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 2px;
   background: linear-gradient(to right, var(--accent) var(--progress), var(--text-faint) var(--progress));
 }
 
 .scrubber::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border: 2px solid var(--bg);
-  border-radius: 50%;
+  width: 8px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
   background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .scrubber::-moz-range-track {
   height: 4px;
-  border-radius: 2px;
   background: var(--text-faint);
 }
 
 .scrubber::-moz-range-progress {
   height: 4px;
-  border-radius: 2px;
   background: var(--accent);
 }
 
 .scrubber::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  box-sizing: border-box;
-  border: 2px solid var(--bg);
-  border-radius: 50%;
+  width: 8px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
   background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .scrubber:focus-visible {
@@ -920,7 +1014,7 @@ td.opponent {
 .timeline {
   position: relative;
   height: 18px;
-  margin-inline: 7px;
+  margin-inline: 4px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -939,11 +1033,11 @@ td.opponent {
 }
 
 .mark-kill {
-  color: var(--text);
+  color: var(--loss);
 }
 
 .mark-plant {
-  color: var(--atk);
+  color: var(--text);
 }
 
 .mark-snap {
@@ -952,6 +1046,19 @@ td.opponent {
   width: 2px;
   height: 100%;
   background: var(--text-dim);
+}
+
+/* From three columns up the replay map takes the column's free height */
+@media (min-width: 1200px) {
+  .replay-view {
+    flex: 1 1 0;
+    grid-template-rows: auto minmax(300px, 1fr);
+  }
+
+  .replay-frame {
+    max-height: none;
+    aspect-ratio: auto;
+  }
 }
 
 .footer {
@@ -967,6 +1074,7 @@ td.opponent {
   .chamfer-sm::before,
   select,
   .ctl,
+  .play,
   .segmented button {
     transition: none;
   }
@@ -977,9 +1085,21 @@ td.opponent {
   .chamfer,
   .chamfer-sm,
   select,
-  .tab > span {
+  .tab > span,
+  .view-tag > span {
     clip-path: none;
     border: 1px solid CanvasText;
+  }
+
+  /* fills are dropped, so the selected speed and the focus rings use system colours */
+  .segmented button[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .segmented button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
   }
 
   .chamfer::before,

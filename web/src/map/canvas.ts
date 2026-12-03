@@ -3,7 +3,8 @@ import type { MapFrame } from "../api";
 import { worldToCanvas } from "./transform";
 
 const SITE_RADIUS = 2000; // world units, the analysis constant used to assign positions to sites
-const MARGIN = 12; // css px kept clear around the map
+const MARGIN = 14; // css px kept clear around the map
+const GRID = 1000; // world units between grid lines (10 m)
 
 /** What a paint callback draws with: a context already scaled to css px, the canvas size and its css tokens. */
 export type Pen = {
@@ -11,7 +12,8 @@ export type Pen = {
   width: number;
   height: number;
   token: (name: string) => string;
-  font: (size: number, weight?: number) => string;
+  /** Canvas font in one of the page's faces (`--font-body` by default). */
+  font: (size: number, weight?: number, face?: "body" | "display" | "mono") => string;
 };
 
 /** Sizes the bitmap for the css box at this devicePixelRatio; a no-op when nothing changed (a resize clears it). */
@@ -51,15 +53,16 @@ function render(canvas: HTMLCanvasElement, paint: (pen: Pen) => void) {
   fitBitmap(canvas, width, height, dpr);
   ctx.save(); // paint leaves no state (alpha, dashes, fonts) behind for the next frame
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const css = getComputedStyle(canvas);
-  const token = tokenReader(css);
+  const token = tokenReader(getComputedStyle(canvas));
   ctx.fillStyle = token("--bg");
   ctx.fillRect(0, 0, width, height);
-  paint({ ctx, width, height, token, font: (size, weight = 400) => `${weight} ${size}px ${css.fontFamily}` });
+  const font: Pen["font"] = (size, weight = 400, face = "body") =>
+    `${weight} ${size}px ${token(`--font-${face}`)}`;
+  paint({ ctx, width, height, token, font });
   ctx.restore();
 }
 
-/** Ref for a canvas that `paint` redraws after every render, on resize and on a devicePixelRatio change. */
+/** Ref for a canvas that `paint` redraws after every render, on resize, on a devicePixelRatio change and once web fonts load. */
 export function useCanvas(paint: (pen: Pen) => void): RefObject<HTMLCanvasElement | null> {
   const ref = useRef<HTMLCanvasElement>(null);
   const latest = useRef(paint);
@@ -87,9 +90,13 @@ export function useCanvas(paint: (pen: Pen) => void): RefObject<HTMLCanvasElemen
     watchDpr();
     const ro = new ResizeObserver(redraw);
     ro.observe(canvas);
+    // canvas text drawn before a web font arrives stays in the fallback face until the next paint
+    const fonts = document.fonts as FontFaceSet | undefined;
+    fonts?.addEventListener("loadingdone", redraw);
     return () => {
       ro.disconnect();
       dprQuery?.removeEventListener("change", onDpr);
+      fonts?.removeEventListener("loadingdone", redraw);
     };
   }, []);
 
@@ -119,20 +126,103 @@ export function floorPath(frame: MapFrame, tf: Transform, width: number, height:
   return path;
 }
 
-/** Map floor, sites and spawn labels; returns the world-to-canvas transform, or null when the canvas is too small. */
-export function drawFloor({ ctx, width, height, token, font }: Pen, frame: MapFrame) {
+/** Reticle "+" ticks a few px inside the four corners of the canvas. */
+function drawTicks({ ctx, width, height, token }: Pen) {
+  const inset = 11;
+  const arm = 5;
+  ctx.strokeStyle = token("--text-faint");
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const x of [inset, width - inset])
+    for (const y of [inset, height - inset]) {
+      // half-pixel centres keep the 1px arms crisp
+      const cx = Math.round(x) + 0.5;
+      const cy = Math.round(y) + 0.5;
+      ctx.moveTo(cx - arm, cy);
+      ctx.lineTo(cx + arm + 1, cy);
+      ctx.moveTo(cx, cy - arm);
+      ctx.lineTo(cx, cy + arm + 1);
+    }
+  ctx.stroke();
+}
+
+/** A spawn label in a small chamfered tag, outlined and lettered in the side colour. */
+function drawTag({ ctx, token, font }: Pen, text: string, x: number, y: number, color: string) {
+  ctx.font = font(11, 500, "mono");
+  ctx.letterSpacing = "1.3px";
+  const w = Math.round(ctx.measureText(text).width) + 10;
+  const h = 17;
+  const cut = 4;
+  const l = Math.round(x - w / 2) + 0.5;
+  const t = Math.round(y - h / 2) + 0.5;
+  ctx.beginPath();
+  ctx.moveTo(l, t);
+  ctx.lineTo(l + w - cut, t);
+  ctx.lineTo(l + w, t + cut);
+  ctx.lineTo(l + w, t + h);
+  ctx.lineTo(l + cut, t + h);
+  ctx.lineTo(l, t + h - cut);
+  ctx.closePath();
+  ctx.fillStyle = token("--bg");
+  ctx.fill();
+  ctx.strokeStyle = token(color);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = token(color);
+  // letter spacing trails the last glyph, so shift by half of it to stay centred
+  ctx.fillText(text, l + w / 2 + 0.65, t + h / 2 + 0.5);
+  ctx.letterSpacing = "0px";
+}
+
+/** Corner ticks, map floor, sites and spawn tags; returns the world-to-canvas transform, or null when the canvas is too small. */
+export function drawFloor(pen: Pen, frame: MapFrame) {
+  const { ctx, width, height, token, font } = pen;
   if (Math.min(width, height) <= 2 * MARGIN) return null;
   const tf = worldToCanvas(frame, width, height, MARGIN);
   const scale = tf(1, 0)[0] - tf(0, 0)[0];
 
+  // a faint 10 m grid across the whole panel, anchored to the map so it reads as scale, not texture
+  const step = GRID * scale;
+  if (step >= 8) {
+    const [ox, oy] = tf(frame.bounds.min.x, frame.bounds.min.y);
+    ctx.strokeStyle = token("--line");
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath();
+    for (let x = ox % step; x < width; x += step) {
+      ctx.moveTo(Math.round(x) + 0.5, 0);
+      ctx.lineTo(Math.round(x) + 0.5, height);
+    }
+    for (let y = oy % step; y < height; y += step) {
+      ctx.moveTo(0, Math.round(y) + 0.5);
+      ctx.lineTo(width, Math.round(y) + 0.5);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  drawTicks(pen);
+
+  // a 1px outline around the silhouette: the floor nudged a pixel each way in the edge colour, then the floor on top
+  const floor = floorPath(frame, tf, width, height);
+  ctx.fillStyle = token("--map-edge");
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    ctx.translate(dx, dy);
+    ctx.fill(floor);
+    ctx.translate(-dx, -dy);
+  }
   ctx.fillStyle = token("--map-floor");
-  ctx.fill(floorPath(frame, tf, width, height));
+  ctx.fill(floor);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.strokeStyle = token("--line");
+  ctx.strokeStyle = token("--map-edge");
   ctx.lineWidth = 1;
-  ctx.setLineDash([4, 4]);
+  ctx.setLineDash([3, 4]);
   for (const site of frame.sites) {
     const [x, y] = tf(site.x, site.y);
     ctx.beginPath();
@@ -140,25 +230,37 @@ export function drawFloor({ ctx, width, height, token, font }: Pen, frame: MapFr
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  ctx.fillStyle = token("--text-dim");
-  ctx.font = font(20, 700);
+  ctx.fillStyle = token("--text");
+  ctx.globalAlpha = 0.75;
+  ctx.font = font(28, 800, "display");
   for (const site of frame.sites) ctx.fillText(site.label, ...tf(site.x, site.y));
-  ctx.fillStyle = token("--text-faint");
-  ctx.font = font(12, 600);
-  ctx.fillText("ATK", ...tf(frame.spawns.attacker.x, frame.spawns.attacker.y));
-  ctx.fillText("DEF", ...tf(frame.spawns.defender.x, frame.spawns.defender.y));
+  ctx.globalAlpha = 1;
+  drawTag(pen, "ATK", ...tf(frame.spawns.attacker.x, frame.spawns.attacker.y), "--atk");
+  drawTag(pen, "DEF", ...tf(frame.spawns.defender.x, frame.spawns.defender.y), "--def");
   return tf;
+}
+
+/** A medoid or replay player: a filled dot in the player's colour inside a 2px ring of the canvas background. */
+export function drawDot({ ctx, token }: Pen, x: number, y: number, color: string) {
+  ctx.beginPath();
+  ctx.arc(x, y, 8, 0, Math.PI * 2);
+  ctx.fillStyle = token("--bg");
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, y, 6, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
 }
 
 /** Agent initials drawn beside a player's dot, with a halo that keeps them readable over the floor. */
 export function drawLabel({ ctx, token, font }: Pen, text: string, x: number, y: number) {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = font(12, 600);
+  ctx.font = font(11, 600, "mono");
   ctx.lineJoin = "round";
   ctx.lineWidth = 3;
   ctx.strokeStyle = token("--bg");
-  ctx.strokeText(text, x + 9, y);
+  ctx.strokeText(text, x + 11, y + 0.5);
   ctx.fillStyle = token("--text");
-  ctx.fillText(text, x + 9, y);
+  ctx.fillText(text, x + 11, y + 0.5);
 }

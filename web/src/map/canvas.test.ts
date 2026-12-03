@@ -1,6 +1,9 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import type { MapFrame } from "../api";
-import { fitBitmap, floorPath, tokenReader } from "./canvas";
+import { fitBitmap, floorPath, type Pen, tokenReader, useCanvas } from "./canvas";
 
 test("fitBitmap resizes the bitmap only when the css size or devicePixelRatio changed", () => {
   let writes = 0;
@@ -62,4 +65,67 @@ test("floorPath is built once per frame and canvas size", () => {
   expect(floorPath(frame, tf, 300, 200)).not.toBe(a);
   expect(floorPath({ ...frame }, tf, 200, 200)).not.toBe(a);
   vi.unstubAllGlobals();
+});
+
+// biome-ignore lint/suspicious/noExplicitAny: React's flag for act() outside a test renderer
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+function View({ paint }: { paint: (pen: Pen) => void }) {
+  return createElement("canvas", { ref: useCanvas(paint) });
+}
+
+/** Mounts one canvas through `useCanvas` in jsdom, with a fake 2D context and a sized box. */
+async function mountCanvas(paint: (pen: Pen) => void, tokens: Record<string, string> = {}) {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: (name: string) => tokens[name] ?? "" }));
+  const proto = HTMLCanvasElement.prototype as unknown as Record<string, unknown>;
+  for (const side of ["clientWidth", "clientHeight"])
+    Object.defineProperty(proto, side, { configurable: true, get: () => 100 });
+  const ctx = { save() {}, restore() {}, setTransform() {}, fillRect() {} };
+  Object.defineProperty(proto, "getContext", { configurable: true, value: () => ctx });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(View, { paint })));
+  return async () => {
+    await act(async () => root.unmount());
+    for (const key of ["clientWidth", "clientHeight", "getContext"]) delete proto[key];
+    vi.unstubAllGlobals();
+    host.remove();
+  };
+}
+
+test("pen font picks the face token", async () => {
+  let pen: Pen | undefined;
+  const unmount = await mountCanvas(
+    (p) => {
+      pen = p;
+    },
+    { "--font-display": ' "Barlow Condensed"', "--font-body": ' "Barlow", sans-serif' },
+  );
+  expect(pen?.font(28, 800, "display")).toBe('800 28px "Barlow Condensed"');
+  expect(pen?.font(12)).toBe('400 12px "Barlow", sans-serif');
+  await unmount();
+});
+
+test("canvas redraws when web fonts finish loading", async () => {
+  const fonts = new EventTarget();
+  Object.defineProperty(document, "fonts", { configurable: true, value: fonts });
+  const paint = vi.fn();
+  const unmount = await mountCanvas(paint);
+  const before = paint.mock.calls.length;
+  expect(before).toBeGreaterThan(0);
+  fonts.dispatchEvent(new Event("loadingdone"));
+  expect(paint.mock.calls.length).toBe(before + 1);
+  await unmount();
+  fonts.dispatchEvent(new Event("loadingdone"));
+  expect(paint.mock.calls.length).toBe(before + 1);
+  // drop the stub so jsdom's own (absent) property shows again
+  delete (document as unknown as Record<string, unknown>).fonts;
 });

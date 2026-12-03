@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import type { MapFrame, RoundDetail, RoundEvent } from "../api";
-import { drawFloor, drawLabel, useCanvas } from "../map/canvas";
+import { drawDot, drawFloor, drawLabel, useCanvas } from "../map/canvas";
 import { roundColors } from "../map/MapCanvas";
 import { aliveAt, positionAt } from "./interpolate";
 
@@ -126,16 +126,12 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
 
     for (const p of visible) {
       const [x, y] = tf(...positionAt(p.samples, t));
-      ctx.beginPath();
-      ctx.lineWidth = 1.5;
       if (p.team_id === teamId) {
-        ctx.arc(x, y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = tint(p.player_id);
-        ctx.fill();
-        ctx.strokeStyle = token("--bg");
-        ctx.stroke();
+        drawDot(pen, x, y, tint(p.player_id));
         drawLabel(pen, p.agent.slice(0, 2).toUpperCase(), x, y);
       } else {
+        ctx.beginPath();
+        ctx.lineWidth = 1.5;
         ctx.arc(x, y, 5, 0, Math.PI * 2);
         ctx.strokeStyle = token("--text-faint");
         ctx.stroke();
@@ -164,21 +160,26 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
         <h3 className="replay-title" ref={heading} tabIndex={-1}>
           {title}
         </h3>
-        <button type="button" className="ctl" onClick={onClose}>
+        <button type="button" className="ctl chamfer-sm" onClick={onClose}>
           Back to setup
         </button>
       </div>
-      <canvas
-        ref={ref}
-        className="map-canvas replay-canvas"
-        role="img"
-        aria-label={`Round ${detail.round_no} at ${Math.floor(t)} s: ${aliveOurs} of the scouted team and ${visible.length - aliveOurs} opponents alive`}
-      />
-      <div className="replay-bar">
-        <button type="button" className="ctl play" onClick={toggle}>
+      <div className="map-frame replay-frame chamfer">
+        <canvas
+          ref={ref}
+          className="map-canvas"
+          role="img"
+          aria-label={`Round ${detail.round_no} at ${Math.floor(t)} s: ${aliveOurs} of the scouted team and ${visible.length - aliveOurs} opponents alive`}
+        />
+      </div>
+      <div className="replay-bar chamfer">
+        <button type="button" className="ctl play chamfer-sm" onClick={toggle}>
+          <svg className="play-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            {playing ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2 1l9 5-9 5z" />}
+          </svg>
           {playing ? "Pause" : "Play"}
         </button>
-        <fieldset className="segmented">
+        <fieldset className="segmented chamfer-sm">
           <legend className="visually-hidden">Speed</legend>
           {SPEEDS.map((s) => (
             <button
@@ -194,7 +195,7 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
         </fieldset>
         <button
           type="button"
-          className="ctl"
+          className="ctl chamfer-sm"
           aria-label={`Jump to Opening, ${secs(openingAt)}`}
           onClick={() => setT(openingAt)}
         >
@@ -202,7 +203,7 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
         </button>
         <button
           type="button"
-          className="ctl"
+          className="ctl chamfer-sm"
           aria-label={`Jump to ${detail.later_t} s`}
           onClick={() => setT(laterAt)}
         >
