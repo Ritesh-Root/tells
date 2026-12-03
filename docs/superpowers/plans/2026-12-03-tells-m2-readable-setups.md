@@ -446,3 +446,47 @@ Re-run the proxy two-minute test from `docs/tests/two-minute-test-1.md`, with th
 - Tester C uses the team and map with the most defense rounds among 2-site maps where `site_letters_verified` is true.
 
 Pass (spec 7): every answer names a formation with its share and one "how it lost" fact, and nobody reports the layout jump or the share wording. Record the results as a dated section in the test doc, then commit.
+
+### Task 9: Re-test fixes (web)
+
+Added after the proxy re-test (`docs/tests/two-minute-test-1.md`, "Proxy re-test after M2 part 1"). Spec 7 requires that no tester finds the share wording confusing; that criterion failed, and the other items below were reported by two or three testers.
+
+**Files:**
+- Modify: `web/src/setups/FormationCard.tsx`, `web/src/setups/FormationList.tsx`, `web/src/evidence/EvidenceList.tsx`, `web/src/App.tsx`, `web/src/replay/Replay.tsx`, `web/src/map/canvas.ts`, `web/src/styles.css`
+- Test: the matching `*.test.ts(x)` files
+
+**Interfaces:**
+- Consumes: Tasks 6–7 (`roundFilter`, `onFilter`, `placeTags`, `FormationCard`, `EvidenceList`, `Replay`).
+- Produces: `placeTags(dots, blocked, bounds: {w: number, h: number})`. The third parameter keeps every tag box inside the canvas.
+
+Exact copy and behaviour:
+- **Share:**
+  - The share numeral is followed by the label `of their defense rounds`.
+  - The line under it reads `{k} of {eligible} rounds · could be {lo}–{hi}% in other matches`, replacing `likely {lo}–{hi}%`.
+  - One-series formations keep the evidence words (M1 rule).
+- **Variants:** on every card with variants, the rows are headed `Variants · same head-count, players in nearly the same spots`.
+- **How it lost:**
+  - Render it as a list: a lead line `Lost {n}`, then one item per part. No comma separators, so no stray punctuation when items wrap.
+  - Part copy: `planted {site} ×{count} · median {t} s · alive at plant (atk v def): {alive joined ", "}`, `site unknown`, `no plant ×{n}`. Keep `No losses`.
+- **Filter feedback:**
+  - While `roundFilter` is set, show a bar pinned to the top of the workspace column (`position: sticky`) reading `Showing {k} of {n} rounds · {label}`, with a `Clear filter` button. It stays visible however that column is scrolled.
+  - The button that set the filter shows `aria-pressed="true"` until the filter clears.
+  - Setting a filter must not scroll anything (R11's rule still holds).
+  - Keep R12's suffix. Clearing keeps focus on the rounds table region (Task 7 fix).
+- **Replay:**
+  - The replay heading line adds the round's formation label, e.g. `Round 25 vs SEN Otters · Lost · 1 A · 1 B · 2 C · 1 Mid`.
+  - The marker legend (kill ✕, plant ◆, snapshot ticks) is always shown directly under the replay map, not only after a jump.
+- **Tag bounds:** `placeTags` never places a tag box outside the canvas. Try the 4 offsets, then clamp the default into bounds. Never skip a tag.
+
+- [ ] **Step 1: Write the failing tests.** Cover:
+  - the share label and the `could be` line;
+  - the variants heading;
+  - how-it-lost rendered as a list with no comma separator, and the `alive at plant (atk v def):` copy;
+  - the sticky filter bar shown while a filter is set, with `aria-pressed` on its source button;
+  - the replay heading carrying the formation;
+  - the replay legend shown before any jump;
+  - `placeTags` keeping a tag near the right edge inside `bounds`.
+- [ ] **Step 2: Run them and confirm they fail.**
+- [ ] **Step 3: Implement**, keeping R11 (no height change on selection) and the theme rules.
+- [ ] **Step 4: Run the gate.** Expected: PASS. Then check FlyQuest Red / Haven at 1280×800 in headless Chrome: a filter click shows the bar without scrolling, and no tag is clipped.
+- [ ] **Step 5: Commit** with message `fix: plain share wording, filter bar, variant and alive keys, replay formation`.
