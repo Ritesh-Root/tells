@@ -1,17 +1,21 @@
-import type { RoundRef, Setup } from "../api";
+import type { Group, RoundRef } from "../api";
+import type { RoundFilter } from "../setups/FormationCard";
 
 export const roundKey = (r: { game_id: string; round_no: number }) => `${r.game_id}:${r.round_no}`;
 
 type Props = {
-  setup: Setup;
+  group: Pick<Group, "members" | "medoid">;
+  /** Only these rounds are listed. */
+  filter: RoundFilter | null;
   selectedRound: string | null;
   labelledBy: string;
   onReplay: (round: RoundRef) => void;
 };
 
-/** The member rounds behind the selected setup, oldest first. */
-export function EvidenceList({ setup, selectedRound, labelledBy, onReplay }: Props) {
-  const medoid = roundKey(setup.medoid);
+/** The member rounds behind the selected formation or variant, oldest first. */
+export function EvidenceList({ group, filter, selectedRound, labelledBy, onReplay }: Props) {
+  const medoid = roundKey(group.medoid);
+  const rows = filter ? group.members.filter((m) => filter.keys.includes(roundKey(m))) : group.members;
   return (
     // the frame stays put while the region inside scrolls sideways on narrow screens
     <div className="table-frame chamfer">
@@ -35,7 +39,7 @@ export function EvidenceList({ setup, selectedRound, labelledBy, onReplay }: Pro
             </tr>
           </thead>
           <tbody>
-            {setup.members.map((m) => {
+            {rows.map((m) => {
               const key = roundKey(m);
               return (
                 <tr key={key} aria-current={key === selectedRound ? "true" : undefined}>

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Setup } from "../api";
+import type { Group } from "../api";
 import { dotColor, playerColors, roundColors, setupColors } from "./MapCanvas";
 
 test("playerColors orders by agent, then player id, and ignores repeats", () => {
@@ -49,7 +49,7 @@ const setupOf = (lineup: string[], ghosts: string[]) =>
     opening: lineup.map((id, i) => stand(id, `agent${i}`)),
     later: [],
     members: [{ opening: ghosts.map((player_id) => ({ player_id, x: 0, y: 0 })), later: [] }],
-  }) as unknown as Setup;
+  }) as unknown as Group;
 
 test("playerColors never reuses a colour: past five players stay unassigned", () => {
   const colors = playerColors(["a", "b", "c", "d", "e", "f"].map((id) => stand(id, "omen")));

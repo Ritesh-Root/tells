@@ -16,6 +16,8 @@ export type MapFrame = {
   walkable: number[];
   sites: { label: string; x: number; y: number }[];
   spawns: { attacker: XY; defender: XY };
+  /** false until someone has checked the site letters against the real map. */
+  site_letters_verified: boolean;
 };
 
 /** One player's position in a member round's snapshot. */
@@ -24,7 +26,7 @@ export type Dot = { player_id: string; x: number; y: number };
 /** One player's position in the setup's medoid round. */
 export type Stand = Dot & { name: string; agent: string; has_operator: boolean };
 
-/** A member round of a setup, chronological within the setup. */
+/** A member round of a formation or variant, chronological within it. */
 export type RoundRef = {
   game_id: string;
   round_no: number;
@@ -34,14 +36,24 @@ export type RoundRef = {
   /** null when the round has no recorded winner. */
   won: boolean | null;
   loadout_value: number | null;
+  economy: "pistol" | "eco" | "half" | "full" | null;
   early_contact: boolean;
   opening: Dot[];
   later: Dot[];
 };
 
-export type Setup = {
-  setup_id: string;
-  formation: string;
+/** A round as the API names it in lists: [game_id, round_no]. */
+export type RoundPair = [string, number];
+
+/** How a group's lost rounds ended: plants by site (alive is "<attackers>v<defenders>" per round) and rounds with no plant. */
+export type HowLost = {
+  lost: number;
+  plants: { site: string | null; count: number; median_t: number; alive: string[]; rounds: RoundPair[] }[];
+  no_plant: { count: number; rounds: RoundPair[] };
+};
+
+/** What a formation and a variant share. */
+export type Group = {
   rounds: number;
   series: number;
   opponents: string[];
@@ -49,12 +61,52 @@ export type Setup = {
   interval: [number, number];
   evidence: string;
   wins: number;
+  decided: number;
   medoid: { game_id: string; round_no: number };
   opening: Stand[];
   later: Stand[];
   op_share: number;
-  contact_between_share: number;
   members: RoundRef[];
+  how_lost: HowLost;
+};
+
+/** A stable fine setup inside a formation. `setup_id` is "<formation>#<rank>", ranked after the stability filter. */
+export type Variant = Group & { setup_id: string; stability: number | null };
+
+/** Where a player moves after a first contact, pooled over the team and map. */
+export type Reaction = {
+  player_id: string;
+  name: string;
+  agent: string;
+  from: string;
+  to: string;
+  side: string;
+  moved: number;
+  rounds: number;
+  series: number;
+  base_moved: number;
+  base_rounds: number;
+  round_keys: RoundPair[];
+};
+
+export type Formation = Group & {
+  formation: string;
+  thin: boolean;
+  one_series: boolean;
+  contact_between_share: number;
+  /** Sorted agents of the medoid lineup. */
+  agents: string[];
+  reactions: Reaction[];
+  variants: Variant[];
+};
+
+export type Baseline = {
+  won: number;
+  decided: number;
+  /** null when no defense round has a recorded winner. */
+  rate: number | null;
+  interval: [number, number] | null;
+  series: number;
 };
 
 export type SetupsResponse = {
@@ -64,9 +116,14 @@ export type SetupsResponse = {
   /** Distinct series across those defensive rounds. */
   series: number;
   excluded_early_contact: number;
-  other_rounds: number;
+  eligible_rounds: number;
   reason: string | null;
-  setups: Setup[];
+  baseline: Baseline;
+  op_rate: number | null;
+  /** The most common five-agent lineup. */
+  comp: string[];
+  formations: Formation[];
+  other_formations: { formation: string; rounds: number }[];
 };
 
 export type RoundPlayer = {

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Dot, MapFrame, Setup, Stand } from "../api";
+import type { Dot, Group, MapFrame, Stand } from "../api";
 import { drawDot, drawFloor, drawLabel, useCanvas } from "./canvas";
 
 const PALETTE = ["--p1", "--p2", "--p3", "--p4", "--p5"];
@@ -15,7 +15,7 @@ export function playerColors(stands: Pick<Stand, "player_id" | "agent">[]): Map<
 }
 
 /** Colours of one setup: its medoid lineup only, so the five are distinct; a player may differ between setups. */
-export function setupColors(setup: Pick<Setup, "opening" | "later">): Map<string, string> {
+export function setupColors(setup: Pick<Group, "opening" | "later">): Map<string, string> {
   return playerColors([...setup.opening, ...setup.later]);
 }
 

@@ -1,0 +1,197 @@
+import type { Baseline, Formation, Group, HowLost } from "../api";
+import { roundKey } from "../evidence/EvidenceList";
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+export const agentName = (agent: string) => agent.charAt(0).toUpperCase() + agent.slice(1);
+
+/** The rounds a how-it-lost part stands for, as the keys the rounds table filters on. */
+export type RoundFilter = { label: string; keys: string[] };
+
+/** Interval as a bar on a scale shared by every card (0 to `axisMax`), with a tick at the share. */
+function Whisker({
+  share,
+  interval: [lo, hi],
+  axisMax,
+}: {
+  share: number;
+  interval: [number, number];
+  axisMax: number;
+}) {
+  const x = (v: number) => 1 + (Math.min(v, axisMax) / axisMax) * 78;
+  return (
+    // stretched to the card's width; strokes keep their pixel width (vector-effect in CSS)
+    <svg
+      className="whisker"
+      width="80"
+      height="10"
+      viewBox="0 0 80 10"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <line x1="1" x2="79" y1="5" y2="5" className="whisker-axis" />
+      <line x1="1" x2="1" y1="2" y2="8" className="whisker-axis" />
+      <line x1="79" x2="79" y1="2" y2="8" className="whisker-axis" />
+      <line x1={x(lo)} x2={x(hi)} y1="5" y2="5" className="whisker-range" />
+      <line x1={x(share)} x2={x(share)} y1="0" y2="10" className="whisker-share" />
+    </svg>
+  );
+}
+
+/** "Won k of n · team p% on defense here", or "k of d decided" when a round has no recorded winner. */
+function winLine(g: Group, baseline: Baseline): string {
+  const decided = g.members.filter((m) => m.won !== null).length;
+  const won =
+    decided < g.members.length ? `Won ${g.wins} of ${decided} decided` : `Won ${g.wins} of ${g.rounds}`;
+  return baseline.rate === null ? won : `${won} · team ${pct(baseline.rate)} on defense here`;
+}
+
+type LostProps = {
+  lost: HowLost;
+  onFilter: (filter: RoundFilter) => void;
+};
+
+/** "Lost 5: planted C ×3 (median 52 s; 5v5, 5v4, 4v4), no plant ×1": each part filters the rounds table. */
+function HowLostLine({ lost, onFilter }: LostProps) {
+  if (lost.lost === 0) return <p className="how-lost">No losses</p>;
+  const parts = [
+    ...lost.plants.map((p) => ({
+      label: `planted ${p.site ?? "site unknown"} ×${p.count} (median ${Math.round(p.median_t)} s; ${p.alive.join(", ")})`,
+      rounds: p.rounds,
+    })),
+    ...(lost.no_plant.count
+      ? [{ label: `no plant ×${lost.no_plant.count}`, rounds: lost.no_plant.rounds }]
+      : []),
+  ];
+  return (
+    <p className="how-lost">
+      {`Lost ${lost.lost}: `}
+      {parts.map((part, i) => (
+        <span key={part.label}>
+          {i > 0 && ", "}
+          <button
+            type="button"
+            className="part"
+            title={`Show ${part.rounds.length === 1 ? "this round" : `these ${part.rounds.length} rounds`}`}
+            onClick={() =>
+              onFilter({
+                label: part.label,
+                keys: part.rounds.map(([game_id, round_no]) => roundKey({ game_id, round_no })),
+              })
+            }
+          >
+            {part.label}
+          </button>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+type Props = {
+  formation: Formation;
+  /** The first card carries the "what is a formation" subtitle. */
+  first: boolean;
+  selected: boolean;
+  /** The selected variant's id, when one of this card's variants is. */
+  variantId: string | null;
+  /** Rounds without early contact: the denominator of the share. */
+  eligible: number;
+  axisMax: number;
+  baseline: Baseline;
+  comp: string[];
+  /** null picks the formation itself (clearing any variant); an id picks that variant. */
+  onSelect: (variantId: string | null) => void;
+  onFilter: (filter: RoundFilter) => void;
+};
+
+export function FormationCard({
+  formation: f,
+  first,
+  selected,
+  variantId,
+  eligible,
+  axisMax,
+  baseline,
+  comp,
+  onSelect,
+  onFilter,
+}: Props) {
+  const [lo, hi] = f.interval;
+  const sameComp = [...f.agents].sort().join() === [...comp].sort().join();
+  return (
+    <div className="card chamfer" data-selected={selected || undefined}>
+      <button type="button" className="card-pick" aria-pressed={selected} onClick={() => onSelect(null)}>
+        <span className="formation">{f.formation}</span>
+        {first && <span className="card-sub">Defenders per site at the opening snapshot</span>}
+        {f.one_series ? (
+          // one series is one match: say so in words; a share would overstate it
+          <span className="evidence-text">{f.evidence}</span>
+        ) : (
+          <>
+            <span className="share-row">
+              <span className="share">{pct(f.share)}</span>
+              <span className="of">{`${f.rounds} of ${eligible} rounds`}</span>
+              <Whisker share={f.share} interval={f.interval} axisMax={axisMax} />
+              <span className="interval" title="95% interval, resampling whole series">
+                likely {Math.round(lo * 100)}–{pct(hi)}
+              </span>
+            </span>
+            <span className="evidence-text">{f.evidence}</span>
+          </>
+        )}
+        <span className="facts">
+          <span>{winLine(f, baseline)}</span>
+          <span>{`Operator in ${Math.round(f.op_share * f.rounds)} of ${f.rounds}`}</span>
+          {f.thin && <span className="badge chamfer-sm">Thin evidence</span>}
+        </span>
+      </button>
+      <HowLostLine
+        lost={f.how_lost}
+        onFilter={(filter) => {
+          onSelect(null);
+          onFilter(filter);
+        }}
+      />
+      {!sameComp && (
+        <span className="agents">
+          {f.agents.map((a, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: two players may share an agent
+            <span key={i} className="agent">
+              {agentName(a)}
+            </span>
+          ))}
+        </span>
+      )}
+      {selected && f.variants.length > 0 && (
+        <ul className="variants" aria-label="Variants of this formation">
+          {f.variants.map((v) => (
+            <li key={v.setup_id}>
+              <button
+                type="button"
+                className="variant-pick"
+                aria-pressed={v.setup_id === variantId}
+                onClick={() => onSelect(v.setup_id)}
+              >
+                <span className="variant-name">
+                  Variant {v.setup_id.slice(v.setup_id.lastIndexOf("#") + 1)}
+                </span>
+                <span className="meta">
+                  {v.rounds} rounds · {winLine(v, baseline)}
+                </span>
+              </button>
+              {v.how_lost.lost > 0 && (
+                <HowLostLine
+                  lost={v.how_lost}
+                  onFilter={(filter) => {
+                    onSelect(v.setup_id);
+                    onFilter(filter);
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
