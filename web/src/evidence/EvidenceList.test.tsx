@@ -67,3 +67,12 @@ test("says how many filtered rounds are in other formations", async () => {
   const inside = await render({ filter: { label: "no plant", keys: ["g:2"] } });
   expect(inside.textContent).not.toContain("other formations");
 });
+
+test("Clear filter moves focus to the rounds table, so it is not lost with the button", async () => {
+  const host = await render({ filter: { label: "no plant", keys: ["g:2"] } });
+  const clear = [...host.querySelectorAll("button")].find((b) => b.textContent === "Clear filter");
+  await act(async () => clear?.focus());
+  await act(async () => clear?.click());
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement).toBe(host.querySelector(".table-wrap"));
+});
