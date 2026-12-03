@@ -2,7 +2,6 @@ import numpy as np
 
 from tells.analysis import setups as setups_mod
 from tells.analysis.setups import (
-    cluster_setups,
     formation,
     group_formations,
     matched_distance,
@@ -41,35 +40,6 @@ def test_matched_distance_unequal_sizes_penalises_unmatched():
     assert matched_distance(a, b) == matched_distance(b, a) == 2000.0 / 2
 
 
-def test_cluster_two_setups_and_other():
-    rng = np.random.default_rng(0)
-    layouts = [L1] * 4 + [L2] * 3
-    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate(layouts)]
-    rounds += [_round(rng, 8, L1, early=True), _round(rng, 9, L3)]
-    setups, other = cluster_setups(rounds, SITES)
-    assert [len(s.members) for s in setups] == [4, 3]
-    assert setups[0].formation == "2 A · 1 B · 1 C · 1 Mid"
-    assert len(other) == 1  # L3; the early-contact round is excluded entirely
-    assert all(not r.early_contact for s in setups for r in s.members)
-    assert setups[0].setup_id == "2 A · 1 B · 1 C · 1 Mid#1"
-    assert setups[1].formation == "1 A · 2 B · 1 C · 1 Mid"
-    assert all(s.medoid in s.members for s in setups)
-
-
-def test_same_formation_setups_ranked_by_size(monkeypatch):
-    # SITE_RADIUS caps how far a layout can move and keep its label, so pin the threshold below the shift.
-    monkeypatch.setattr(setups_mod, "CLUSTER_THRESHOLD", 600.0)
-    rng = np.random.default_rng(0)
-    shifted = [(x, y + 1200) for x, y in L1]  # same 2 A · 1 B · 1 C · 1 Mid label, 1200 units away
-    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([shifted] * 3 + [L1] * 4)]
-    setups, other = cluster_setups(rounds, SITES)
-    assert [(s.setup_id, len(s.members)) for s in setups] == [
-        ("2 A · 1 B · 1 C · 1 Mid#1", 4),
-        ("2 A · 1 B · 1 C · 1 Mid#2", 3),
-    ]
-    assert other == []
-
-
 F1, F2, F3 = "2 A · 1 B · 1 C · 1 Mid", "1 A · 2 B · 1 C · 1 Mid", "1 A · 1 B · 1 C · 2 Mid"
 
 
@@ -103,6 +73,26 @@ def test_group_formations_floor_and_other():
     assert [(f.formation, len(f.members)) for f in formations] == [(F1, 4), (F2, 3)]
     assert [(label, len(m)) for label, m in other] == [(F3, 2)]
     assert all(f.medoid in f.members for f in formations)
+
+
+def test_group_formations_ids_and_medoids():
+    rng = np.random.default_rng(0)
+    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([L1] * 4 + [L2] * 3)]
+    formations, _ = group_formations(rounds, SITES, _series(rounds))
+    assert [f.formation for f in formations] == [F1, F2]
+    assert all(v.setup_id == f"{f.formation}#{rank}" for f in formations for rank, v in enumerate(f.variants, 1))
+    assert all(v.medoid in v.members for f in formations for v in f.variants)
+
+
+def test_same_formation_variants_ranked_by_size(monkeypatch):
+    # SITE_RADIUS caps how far a layout can move and keep its label, so pin the threshold below the shift.
+    monkeypatch.setattr(setups_mod, "CLUSTER_THRESHOLD", 600.0)
+    rng = np.random.default_rng(0)
+    shifted = [(x, y + 1200) for x, y in L1]  # same 2 A · 1 B · 1 C · 1 Mid label, 1200 units away
+    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([shifted] * 3 + [L1] * 4)]
+    (f,), other = group_formations(rounds, SITES, _series(rounds))
+    assert [(v.setup_id, len(v.members)) for v in f.variants] == [(f"{F1}#1", 4), (f"{F1}#2", 3)]
+    assert len(f.members) == 7 and other == []
 
 
 def test_group_formations_skips_early_contact():

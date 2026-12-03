@@ -36,3 +36,5 @@ HALF_MAX = 20_000
 # Design spec 4.5: a reaction needs this many moved rounds, from this many series, and a rate above the no-contact baseline.
 REACTION_MIN_ROUNDS = 3
 REACTION_MIN_SERIES = 2
+# Design spec 5: a map is offered for a team from this many games.
+MAP_MIN_GAMES = 10

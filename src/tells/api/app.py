@@ -1,7 +1,7 @@
 """Local JSON API over the DuckDB cache; optionally serves the built front end at `/`."""
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from functools import lru_cache
@@ -17,8 +17,16 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tells.analysis.evidence import evidence_text, series_interval
 from tells.analysis.mapframe import MapFrame, MapFrameError, build_mapframe
-from tells.analysis.params import LATER_T, MIN_SETUP_ROUNDS
-from tells.analysis.setups import Setup, cluster_setups
+from tells.analysis.outcomes import (
+    LostRound,
+    baseline,
+    economy_bucket,
+    how_lost,
+    lost_round_facts,
+)
+from tells.analysis.params import LATER_T, MAP_MIN_GAMES, MIN_SETUP_ROUNDS, THIN_ROUNDS
+from tells.analysis.reactions import Reaction, find_reactions
+from tells.analysis.setups import group_formations, site_area
 from tells.analysis.snapshots import (
     PlayerPos,
     RoundSnapshots,
@@ -74,16 +82,24 @@ def _dots(pos: list[PlayerPos]) -> list[dict]:
     return [{"player_id": pid, "x": x, "y": y} for pid, x, y in pos]
 
 
-def _setup(s: Setup, eligible: list[RoundSnapshots], meta: dict, players: dict, ops: set) -> dict:
-    """One setup card: share of the eligible rounds with a series-resampled interval, medoid snapshots, member rounds."""
-    member_keys = {_key(r) for r in s.members}
-    members = sorted(s.members, key=lambda r: (meta[_key(r)][1] or "", *_key(r)))
+def _lineup(r: RoundSnapshots, players: dict) -> list[str]:
+    """Agents of the players in the round's opening snapshot, sorted."""
+    return sorted(players[r.game_id, pid][1] or "unknown" for pid, _, _ in r.opening)
+
+
+def _group(
+    members: list[RoundSnapshots], medoid: RoundSnapshots, eligible: list[RoundSnapshots], meta: dict, players: dict,
+    ops: set, lost: dict[tuple[str, int], LostRound], sites: list[dict],
+) -> dict:
+    """What a formation and a variant share: evidence over the eligible rounds, medoid snapshots, member rounds, how they lost."""
+    member_keys = {_key(r) for r in members}
+    members = sorted(members, key=lambda r: (meta[_key(r)][1] or "", *_key(r)))
     series_ids = [meta[_key(r)][0] for r in eligible]
     lo, hi = series_interval(series_ids, [_key(r) in member_keys for r in eligible])
     opponents = sorted({meta[_key(r)][2] for r in members})
     n_series = len({meta[_key(r)][0] for r in members})
     k = len(members)
-    gid, rn = _key(s.medoid)
+    gid, rn = _key(medoid)
 
     def stand(pos: list[PlayerPos]) -> list[dict]:
         return [
@@ -97,20 +113,38 @@ def _setup(s: Setup, eligible: list[RoundSnapshots], meta: dict, players: dict, 
         sid, date, opponent, won, loadout = meta[_key(r)]
         rows.append({
             "game_id": r.game_id, "round_no": r.round_no, "series_id": sid, "date": date, "opponent": opponent,
-            "won": won, "loadout_value": loadout, "early_contact": r.early_contact,
-            "opening": _dots(r.opening), "later": _dots(r.later),
+            "won": won, "loadout_value": loadout, "economy": economy_bucket(r.round_no, loadout),
+            "early_contact": r.early_contact, "opening": _dots(r.opening), "later": _dots(r.later),
         })
     op_rounds = {(g, n) for g, n, _ in ops}
     return {
-        "setup_id": s.setup_id, "formation": s.formation, "rounds": k, "series": n_series, "opponents": opponents,
+        "rounds": k, "series": n_series, "opponents": opponents,
         "share": k / len(eligible), "interval": [lo, hi], "evidence": evidence_text(k, len(eligible), n_series, opponents),
         # an unknown winner (won is None) counts as not won
-        "wins": sum(row["won"] is True for row in rows), "medoid": {"game_id": gid, "round_no": rn},
-        "opening": stand(s.medoid.opening), "later": stand(s.medoid.later),
+        "wins": sum(row["won"] is True for row in rows), "decided": sum(row["won"] is not None for row in rows),
+        "medoid": {"game_id": gid, "round_no": rn},
+        "opening": stand(medoid.opening), "later": stand(medoid.later),
         "op_share": sum(_key(r) in op_rounds for r in members) / k,
-        "contact_between_share": sum(r.contact_between for r in members) / k,
         "members": rows,
+        # only rounds known lost: an unknown winner is not a loss
+        "how_lost": how_lost([lost[_key(r)] for r in members if meta[_key(r)][3] is False], sites),
     }
+
+
+def _reactions(members: list[RoundSnapshots], found: list[Reaction], meta: dict, players: dict, sites: list[dict]) -> list[dict]:
+    """The findings whose (player, from area) stands in at least one member opening; name and agent from the latest game."""
+    stood = {(pid, site_area(x, y, sites)) for r in members for pid, x, y in r.opening}
+    latest: dict[str, tuple[str, str]] = {}
+    for r in sorted(members, key=lambda r: (meta[_key(r)][1] or "", *_key(r))):
+        for pid, _, _ in r.opening:
+            latest[pid] = players[r.game_id, pid]
+    return [
+        {"player_id": f.player_id, "name": latest[f.player_id][0], "agent": latest[f.player_id][1], "from": f.from_area,
+         "to": f.to_area, "side": f.side, "moved": f.moved, "rounds": f.rounds, "series": f.series,
+         "base_moved": f.base_moved, "base_rounds": f.base_rounds, "round_keys": [list(k) for k in f.round_keys]}
+        for f in found
+        if (f.player_id, f.from_area) in stood
+    ]
 
 
 def _setups(cur: duckdb.DuckDBPyConnection, team_id: str, map_name: str, frame) -> dict:
@@ -119,22 +153,47 @@ def _setups(cur: duckdb.DuckDBPyConnection, team_id: str, map_name: str, frame) 
     name = cur.execute("SELECT name FROM teams WHERE team_id = ?", [team_id]).fetchone()
     rounds = snapshots_for(cur, team_id, map_name)
     eligible = [r for r in rounds if not r.early_contact]
+    meta = {(g, n): tuple(rest) for g, n, *rest in cur.execute(_ROUND_META, [team_id, team_id, map_name]).fetchall()}
+    keys = {_key(r) for r in rounds}
+    ops = {o for o in cur.execute(_OPERATORS, [team_id, map_name]).fetchall() if o[:2] in keys}  # defense rounds only
     body = {
         "team": name[0] if name else team_id, "map": map_name, "defense_rounds": len(rounds),
         "series": cur.execute(_DEFENSE_SERIES, [team_id, map_name]).fetchone()[0],
-        "excluded_early_contact": len(rounds) - len(eligible), "other_rounds": len(eligible), "reason": None, "setups": [],
+        "excluded_early_contact": len(rounds) - len(eligible), "eligible_rounds": len(eligible), "reason": None,
+        "baseline": baseline([meta[_key(r)][3] for r in rounds], [meta[_key(r)][0] for r in rounds]),
+        "op_rate": len({o[:2] for o in ops}) / len(rounds) if rounds else None,
+        "comp": [], "formations": [], "other_formations": [],
     }
     if len(eligible) < MIN_SETUP_ROUNDS:
         return body | {"reason": "Not enough defensive rounds"}
-    found, other = cluster_setups(rounds, frame(map_name).sites)
-    body["other_rounds"] = len(other)
+    sites = frame(map_name).sites
+    series = {_key(r): meta[_key(r)][0] for r in eligible}
+    players = {(g, p): (nm, agent) for g, p, nm, agent in cur.execute(_PLAYERS, [team_id, map_name]).fetchall()}
+    # the most common five-agent lineup; ties go to the lower sorted tuple
+    lineups = Counter(tuple(lu) for r in eligible if len(lu := _lineup(r, players)) == 5)
+    body["comp"] = list(min(lineups, key=lambda lu: (-lineups[lu], lu))) if lineups else []
+    found, other = group_formations(eligible, sites, series)
+    body["other_formations"] = [{"formation": label, "rounds": len(m)} for label, m in other]
     if not found:
         return body | {"reason": "No recurring setup yet"}
-    meta = {(g, n): tuple(rest) for g, n, *rest in cur.execute(_ROUND_META, [team_id, team_id, map_name]).fetchall()}
-    players = {(g, p): (nm, agent) for g, p, nm, agent in cur.execute(_PLAYERS, [team_id, map_name]).fetchall()}
-    ops = set(cur.execute(_OPERATORS, [team_id, map_name]).fetchall())
-    body["setups"] = [_setup(s, eligible, meta, players, ops) for s in found]
-    return body
+    lost_keys = [_key(r) for r in eligible if meta[_key(r)][3] is False]
+    lost = {(f.game_id, f.round_no): f for f in lost_round_facts(cur, team_id, map_name, lost_keys)} if lost_keys else {}
+    reactions = find_reactions(eligible, sites, series)
+    formations = []
+    for f in found:
+        g = _group(f.members, f.medoid, eligible, meta, players, ops, lost, sites)
+        formations.append({
+            "formation": f.formation, **g, "thin": g["rounds"] < THIN_ROUNDS or g["series"] == 1, "one_series": g["series"] == 1,
+            "contact_between_share": sum(r.contact_between for r in f.members) / len(f.members),
+            "agents": _lineup(f.medoid, players),
+            "reactions": _reactions(f.members, reactions, meta, players, sites),
+            "variants": [
+                {"setup_id": v.setup_id, **_group(v.members, v.medoid, eligible, meta, players, ops, lost, sites)}
+                | {"stability": v.stability}
+                for v in f.variants
+            ],
+        })
+    return body | {"formations": formations}
 
 
 def _round(cur: duckdb.DuckDBPyConnection, game_id: str, round_no: int) -> dict | None:
@@ -185,7 +244,7 @@ def _round(cur: duckdb.DuckDBPyConnection, game_id: str, round_no: int) -> dict 
     }
 
 
-def create_app(db_path: Path, static_dir: Path | None = None) -> FastAPI:
+def create_app(db_path: Path, static_dir: Path | None = None, map_min_games: int = MAP_MIN_GAMES) -> FastAPI:
     con = duckdb.connect(str(db_path), read_only=True)
 
     @asynccontextmanager
@@ -195,6 +254,7 @@ def create_app(db_path: Path, static_dir: Path | None = None) -> FastAPI:
 
     # no Swagger/ReDoc pages: they load scripts from a CDN, and nothing here needs them
     app = FastAPI(title="Tells", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.map_min_games = map_min_games  # /api/maps reads it
     # DNS rebinding: a page on another name that resolves to 127.0.0.1 is refused before any route or static file
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
 

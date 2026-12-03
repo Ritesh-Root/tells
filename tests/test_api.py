@@ -4,6 +4,7 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
+from tells.analysis.setups import site_area
 from tells.api import app as api_app
 from tells.api.app import create_app
 from tells.cli import main
@@ -69,13 +70,15 @@ def test_maps(client):
 
 def test_setups_too_few_rounds(client):
     body = client.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()
-    assert body["setups"] == [] and body["reason"] == "Not enough defensive rounds" and body["excluded_early_contact"] == 1
-    assert body["team"] == "Alpha" and body["map"] == "haven" and body["defense_rounds"] == 2 and body["other_rounds"] == 1
+    assert body["formations"] == [] and body["other_formations"] == [] and body["reason"] == "Not enough defensive rounds"
+    assert body["excluded_early_contact"] == 1
+    assert body["team"] == "Alpha" and body["map"] == "haven" and body["defense_rounds"] == 2 and body["eligible_rounds"] == 1
 
 
 def test_setups_unknown_team_is_empty(client):
     body = client.get("/api/setups", params={"team_id": "999", "map": "haven"}).json()
-    assert body["defense_rounds"] == 0 and body["setups"] == [] and body["reason"] == "Not enough defensive rounds"
+    assert body["defense_rounds"] == 0 and body["formations"] == [] and body["reason"] == "Not enough defensive rounds"
+    assert body["baseline"]["decided"] == 0 and body["op_rate"] is None and body["comp"] == []
 
 
 def test_setups_unknown_map_404(client):
@@ -84,7 +87,7 @@ def test_setups_unknown_map_404(client):
 
 def test_setups_unknown_winner_is_null(rich_client):
     # R23: a round with no winner serialises won: null; the win count still treats it as not won (R15)
-    [s] = rich_client.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()["setups"]
+    [s] = rich_client.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()["formations"]
     g3 = next(m for m in s["members"] if m["game_id"] == "g3")
     assert g3["won"] is None
     assert s["wins"] == 1
@@ -106,14 +109,21 @@ def test_setups_still_served_when_map_frame_is_404(client):
 
 def test_setups_contract(rich_client):
     body = rich_client.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()
-    assert (body["defense_rounds"], body["excluded_early_contact"], body["other_rounds"], body["reason"]) == (6, 3, 0, None)
-    [s] = body["setups"]
+    assert (body["defense_rounds"], body["excluded_early_contact"], body["eligible_rounds"], body["reason"]) == (6, 3, 3, None)
+    assert body["other_formations"] == []
+    [s] = body["formations"]
     assert s["rounds"] == 3 and s["series"] == 2 and s["opponents"] == ["Bravo"]
     assert s["share"] == 1.0 and s["interval"] == [1.0, 1.0]
     assert s["evidence"] == "3/3 rounds · 2 series · 1 opponent"
     assert s["wins"] == 1 and s["op_share"] == 1.0 and s["contact_between_share"] == 1.0
     assert s["medoid"] == {"game_id": "g1", "round_no": 1}
-    assert s["setup_id"].startswith(s["formation"] + "#")
+    assert (s["thin"], s["one_series"]) == (True, False)
+    assert s["agents"] == ["cypher", "jett", "omen", "sage", "sova"]
+    assert body["comp"] == s["agents"]
+    assert body["op_rate"] == 0.5  # g1 round 1 and its two copies have an Operator; the early-contact rounds are not
+    assert body["baseline"] == {"won": 4, "decided": 5, "rate": 0.8, "interval": body["baseline"]["interval"], "series": 2}
+    [v] = s["variants"]
+    assert v["setup_id"] == s["formation"] + "#1" and v["rounds"] == 3 and v["stability"] >= 0.6
     # opening is 5.0 s (first contact 6.0 s); 101 dies at 7.0 s, so all five stand at the opening
     assert [p["player_id"] for p in s["opening"]] == ["101", "102", "103", "104", "105"]
     p105 = next(p for p in s["opening"] if p["player_id"] == "105")
@@ -124,10 +134,84 @@ def test_setups_contract(rich_client):
     assert [m["won"] for m in members] == [False, True, None]  # g3 has no winner
     assert members[2]["loadout_value"] is None
     m = members[0]
-    assert set(m) == {"game_id", "round_no", "series_id", "date", "opponent", "won", "loadout_value", "early_contact", "opening", "later"}
+    assert set(m) == {"game_id", "round_no", "series_id", "date", "opponent", "won", "loadout_value", "economy", "early_contact", "opening", "later"}
+    assert m["economy"] == "pistol"
     assert (m["series_id"], m["opponent"], m["loadout_value"], m["early_contact"]) == ("900001", "Bravo", 4000.0, False)
     assert m["opening"][0] == {"player_id": "101", "x": -4000.0, "y": 3000.0}
     assert {"player_id": "101", "x": -3000.0, "y": 3000.0} in m["later"]
+
+
+def _setups_body(c, team="100"):
+    return c.get("/api/setups", params={"team_id": team, "map": "haven"}).json()
+
+
+def test_setups_formations_partition_eligible(rich_client):
+    body = _setups_body(rich_client)
+    assert body["formations"]
+    assert sum(f["rounds"] for f in body["formations"]) + sum(o["rounds"] for o in body["other_formations"]) == body["eligible_rounds"]
+
+
+def test_setups_baseline_counts_all_defense_rounds(rich_client):
+    body = _setups_body(rich_client)
+    b = body["baseline"]
+    assert b["decided"] <= body["defense_rounds"] and b["decided"] > body["eligible_rounds"] - 1
+    assert b["rate"] == b["won"] / b["decided"]
+    assert b["series"] == body["series"]
+
+
+def test_setups_members_have_economy_words(rich_client):
+    members = [m for f in _setups_body(rich_client)["formations"] for m in f["members"]]
+    assert members and {m["economy"] for m in members} <= {"pistol", "eco", "half", "full", None}
+    assert None in {m["economy"] for m in members}  # g3's loadout is NaN
+
+
+def test_setups_how_lost_counts_only_losses(rich_client):
+    [f] = _setups_body(rich_client)["formations"]
+    assert f["how_lost"]["lost"] == sum(m["won"] is False for m in f["members"]) == 1  # the unknown winner is not a loss
+    [v] = f["variants"]
+    assert v["how_lost"]["lost"] == sum(m["won"] is False for m in v["members"])
+    assert f["how_lost"]["no_plant"]["count"] + sum(p["count"] for p in f["how_lost"]["plants"]) == f["how_lost"]["lost"]
+
+
+def test_setups_thin_flag(rich_client):
+    for f in _setups_body(rich_client)["formations"]:
+        assert f["thin"] == (f["rounds"] < 5 or f["series"] == 1)
+        assert f["one_series"] == (f["series"] == 1)
+
+
+def test_setups_no_recurring_formation_reason(rich_db, monkeypatch):
+    monkeypatch.setattr("tells.analysis.setups.FORMATION_MIN_ROUNDS", 99)
+    with _client(rich_db) as c:  # a fresh app: the setups result is cached per app
+        body = _setups_body(c)
+    assert body["formations"] == [] and body["other_formations"] and body["reason"] == "No recurring setup yet"
+    assert sum(o["rounds"] for o in body["other_formations"]) == body["eligible_rounds"]
+
+
+@pytest.fixture(scope="module")
+def reaction_client(rich_db, tmp_path_factory):
+    """rich_db where player 105 walks from Mid to the B site after the first contact in all three round-1 games."""
+    db = tmp_path_factory.mktemp("react") / "r.duckdb"
+    shutil.copy(rich_db, db)
+    con = duckdb.connect(str(db))
+    con.execute("UPDATE samples SET x = 0, y = 4000 WHERE player_id = '105' AND round_no = 1 AND t > 10")
+    # the fixture samples only the first and last second: add a stay at the start spot to 10 s, then the B site from 20 s
+    for gid in ("g1", "g2", "g3"):
+        con.execute("INSERT INTO samples VALUES (?, 1, '105', 10.0, -1500, -2500), (?, 1, '105', 20.0, 0, 4000)", [gid, gid])
+    con.close()
+    with _client(db) as c:
+        yield c
+
+
+def test_setups_reactions_scoped_to_formation(reaction_client):
+    [f] = _setups_body(reaction_client)["formations"]
+    assert f["reactions"]
+    sites = reaction_client.get("/api/mapframe/haven").json()["sites"]
+    openings = {(p["player_id"], site_area(p["x"], p["y"], sites)) for m in f["members"] for p in m["opening"]}
+    assert all((r["player_id"], r["from"]) in openings for r in f["reactions"])
+    r = next(r for r in f["reactions"] if r["player_id"] == "105")
+    assert (r["name"], r["agent"], r["from"], r["to"]) == ("alpha5", "jett", "Mid", site_area(0, 4000, sites))
+    assert (r["moved"], r["rounds"], r["series"], r["base_moved"], r["base_rounds"]) == (3, 3, 2, 0, 0)
+    assert sorted(map(tuple, r["round_keys"])) == [("g1", 1), ("g2", 1), ("g3", 1)]
 
 
 def test_mapframe_shape(rich_client):
@@ -207,14 +291,6 @@ def test_rebound_host_is_refused(fixture_db_path, tmp_path):
 
 def test_no_api_docs(client):
     assert [client.get(u).status_code for u in ("/docs", "/redoc", "/openapi.json")] == [404, 404, 404]
-
-
-def test_setups_no_recurring_setup(rich_db, monkeypatch):
-    # fresh app: the module-scoped client may already have the real result cached
-    monkeypatch.setattr(api_app, "cluster_setups", lambda rounds, sites: ([], [r for r in rounds if not r.early_contact][1:]))
-    with _client(rich_db) as c:
-        body = c.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()
-    assert (body["reason"], body["setups"], body["other_rounds"], body["defense_rounds"]) == ("No recurring setup yet", [], 2, 6)
 
 
 def test_serve_without_db_exits_2(tmp_path, monkeypatch, capsys):
@@ -305,7 +381,7 @@ def test_round_over_before_later_t_has_empty_later(rich_db, tmp_path):
     with duckdb.connect(str(db)) as con:
         con.execute("UPDATE rounds SET end_ts = barrier_ts + 20.0 WHERE game_id = 'g1' AND round_no = 1")
     with _client(db) as c:
-        [s] = c.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()["setups"]
+        [s] = c.get("/api/setups", params={"team_id": "100", "map": "haven"}).json()["formations"]
     assert s["medoid"] == {"game_id": "g1", "round_no": 1} and s["later"] == [] and len(s["opening"]) == 5
     later = {m["game_id"]: m["later"] for m in s["members"]}
     assert later["g1"] == [] and len(later["g2"]) == len(later["g3"]) == 5
