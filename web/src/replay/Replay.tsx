@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import type { MapFrame, RoundDetail, RoundEvent } from "../api";
-import { drawDot, drawFloor, drawLabel, useCanvas } from "../map/canvas";
+import { drawDot, drawFloor, drawLabels, siteBlocks, useCanvas } from "../map/canvas";
 import { roundColors } from "../map/MapCanvas";
 import { aliveAt, positionAt } from "./interpolate";
 
@@ -78,7 +78,7 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
 
   const ref = useCanvas((pen) => {
     const tf = frame && drawFloor(pen, frame);
-    if (!tf) return;
+    if (!frame || !tf) return;
     const { ctx, token } = pen;
     const tint = (pid: string | null) =>
       token(pid && ours.has(pid) ? (colors.get(pid) ?? "--text") : "--text-faint");
@@ -124,11 +124,12 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
       }
     }
 
+    const labels: { text: string; x: number; y: number }[] = [];
     for (const p of visible) {
       const [x, y] = tf(...positionAt(p.samples, t));
       if (p.team_id === teamId) {
         drawDot(pen, x, y, tint(p.player_id));
-        drawLabel(pen, p.agent.slice(0, 2).toUpperCase(), x, y);
+        labels.push({ text: p.agent.slice(0, 2).toUpperCase(), x, y });
       } else {
         ctx.beginPath();
         ctx.lineWidth = 1.5;
@@ -137,6 +138,7 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
         ctx.stroke();
       }
     }
+    drawLabels(pen, labels, siteBlocks(frame, tf));
   });
 
   const kills = detail.events.filter((e) => e.kind === "kill");

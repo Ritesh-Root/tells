@@ -18,6 +18,7 @@ import { dotColor, MapCanvas, setupColors } from "./map/MapCanvas";
 import { Replay } from "./replay/Replay";
 import { agentName, type RoundFilter } from "./setups/FormationCard";
 import { Empty, FormationList } from "./setups/FormationList";
+import { Reactions } from "./setups/Reactions";
 
 const NO_FORMATIONS: never[] = [];
 
@@ -285,119 +286,129 @@ export function App() {
           )}
         </section>
 
-        <section className="stage">
-          <Tab>{member ? "Replay" : "Positions"}</Tab>
-          {frame.error && (
-            <p className="error chamfer" role="alert">
-              Could not draw the map: {frame.error}
-            </p>
-          )}
-          {member && replay.data && team ? (
-            <Replay
-              key={round}
-              detail={replay.data}
-              frame={frame.data}
-              lineup={colors}
-              teamId={team}
-              title={replayTitle ?? ""}
-              onClose={closeReplay}
-            />
-          ) : member ? (
-            <div className="replay-wait chamfer">
-              {replay.error ? (
-                <p className="error chamfer" role="alert">
-                  Could not load the round: {replay.error}
-                </p>
-              ) : (
-                <p className="meta">Loading round…</p>
-              )}
-              <button type="button" className="ctl chamfer-sm" onClick={closeReplay}>
-                Back to setup
-              </button>
-            </div>
-          ) : (
-            <div className="multiples">
-              <MapCanvas
+        {/* one scrolling column from 760px, so the maps stay in view while the cards list scrolls; the two sections are flat grid items again from 1680px */}
+        <div className="workspace">
+          <section className="stage">
+            <Tab>{member ? "Replay" : "Positions"}</Tab>
+            {frame.error && (
+              <p className="error chamfer" role="alert">
+                Could not draw the map: {frame.error}
+              </p>
+            )}
+            {member && replay.data && team ? (
+              <Replay
+                key={round}
+                detail={replay.data}
                 frame={frame.data}
-                stands={src?.opening ?? []}
-                ghosts={ghosts.opening}
-                colors={colors}
-                title={openingTitle}
-                sweep={src === formation ? formation?.formation : variant?.setup_id}
-                label={
-                  what ? `Opening positions for ${what}, on the ${mapLabel}` : `Outline of the ${mapLabel}`
+                lineup={colors}
+                teamId={team}
+                title={replayTitle ?? ""}
+                onClose={closeReplay}
+              />
+            ) : member ? (
+              <div className="replay-wait chamfer">
+                {replay.error ? (
+                  <p className="error chamfer" role="alert">
+                    Could not load the round: {replay.error}
+                  </p>
+                ) : (
+                  <p className="meta">Loading round…</p>
+                )}
+                <button type="button" className="ctl chamfer-sm" onClick={closeReplay}>
+                  Back to setup
+                </button>
+              </div>
+            ) : (
+              <div className="multiples">
+                <MapCanvas
+                  frame={frame.data}
+                  stands={src?.opening ?? []}
+                  ghosts={ghosts.opening}
+                  colors={colors}
+                  title={openingTitle}
+                  sweep={src === formation ? formation?.formation : variant?.setup_id}
+                  label={
+                    what ? `Opening positions for ${what}, on the ${mapLabel}` : `Outline of the ${mapLabel}`
+                  }
+                />
+                <MapCanvas
+                  frame={frame.data}
+                  stands={src?.later ?? []}
+                  ghosts={ghosts.later}
+                  colors={colors}
+                  title={laterTitle}
+                  sweep={src === formation ? formation?.formation : variant?.setup_id}
+                  label={
+                    what
+                      ? `Positions at 25 seconds for ${what}, on the ${mapLabel}${medoidEndedEarly ? "; the typical round ended before 25 seconds" : ""}`
+                      : `Outline of the ${mapLabel}`
+                  }
+                >
+                  {medoidEndedEarly && <p className="meta">Medoid round ended before 25 s</p>}
+                </MapCanvas>
+              </div>
+            )}
+            {src && (
+              <>
+                <ul className="legend" aria-label="Players">
+                  {src.opening.map((p) => (
+                    <li key={p.player_id}>
+                      <span
+                        className="swatch"
+                        style={{ background: `var(${dotColor(colors, p.player_id)})` }}
+                      />
+                      <span className="legend-name">{p.name}</span>
+                      <span className="meta">
+                        {agentName(p.agent)}
+                        {p.has_operator && ", Operator"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {!member && (
+                  <p className="meta">
+                    Solid dots: the round most typical of this {variant ? "variant" : "formation"}. Faint
+                    dots: the same players in all {plural(src.rounds, "round")}.
+                    {medoid.data &&
+                      !medoidEndedEarly &&
+                      src.later.length < src.opening.length &&
+                      ` ${plural(src.opening.length - src.later.length, "player")} had died by 25 s in the typical round.`}
+                  </p>
+                )}
+              </>
+            )}
+            {formation && (
+              <>
+                <Tab>Reactions</Tab>
+                <Reactions reactions={formation.reactions} onFilter={onFilter} />
+              </>
+            )}
+          </section>
+
+          <section className="evidence">
+            <Tab id="evidence-h">{variant ? "Rounds in this variant" : "Rounds in this formation"}</Tab>
+            {src ? (
+              <EvidenceList
+                group={src}
+                filter={roundFilter}
+                selectedRound={round}
+                labelledBy="evidence-h"
+                onReplay={onReplay}
+                onClear={() => onFilter(null)}
+              />
+            ) : team && map && !d && !setups.error ? (
+              <p className="meta">Loading setups…</p>
+            ) : (
+              <Empty
+                title={
+                  d && list.length === 0
+                    ? "No recurring formation, so no rounds to list."
+                    : "Pick a formation to list the rounds behind it."
                 }
               />
-              <MapCanvas
-                frame={frame.data}
-                stands={src?.later ?? []}
-                ghosts={ghosts.later}
-                colors={colors}
-                title={laterTitle}
-                sweep={src === formation ? formation?.formation : variant?.setup_id}
-                label={
-                  what
-                    ? `Positions at 25 seconds for ${what}, on the ${mapLabel}${medoidEndedEarly ? "; the typical round ended before 25 seconds" : ""}`
-                    : `Outline of the ${mapLabel}`
-                }
-              >
-                {medoidEndedEarly && <p className="meta">Medoid round ended before 25 s</p>}
-              </MapCanvas>
-            </div>
-          )}
-          {src && (
-            <>
-              <ul className="legend" aria-label="Players">
-                {src.opening.map((p) => (
-                  <li key={p.player_id}>
-                    <span
-                      className="swatch"
-                      style={{ background: `var(${dotColor(colors, p.player_id)})` }}
-                    />
-                    <span className="legend-name">{p.name}</span>
-                    <span className="meta">
-                      {agentName(p.agent)}
-                      {p.has_operator && ", Operator"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {!member && (
-                <p className="meta">
-                  Solid dots: the round most typical of this {variant ? "variant" : "formation"}. Faint dots:
-                  the same players in all {plural(src.rounds, "round")}.
-                  {medoid.data &&
-                    !medoidEndedEarly &&
-                    src.later.length < src.opening.length &&
-                    ` ${plural(src.opening.length - src.later.length, "player")} had died by 25 s in the typical round.`}
-                </p>
-              )}
-            </>
-          )}
-        </section>
-
-        <section className="evidence">
-          <Tab id="evidence-h">{variant ? "Rounds in this variant" : "Rounds in this formation"}</Tab>
-          {src ? (
-            <EvidenceList
-              group={src}
-              filter={roundFilter}
-              selectedRound={round}
-              labelledBy="evidence-h"
-              onReplay={onReplay}
-            />
-          ) : team && map && !d && !setups.error ? (
-            <p className="meta">Loading setups…</p>
-          ) : (
-            <Empty
-              title={
-                d && list.length === 0
-                  ? "No recurring formation, so no rounds to list."
-                  : "Pick a formation to list the rounds behind it."
-              }
-            />
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       </main>
 
       <footer className="footer">Not endorsed by Riot Games. Match data provided by GRID.</footer>

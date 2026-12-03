@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Dot, Group, MapFrame, Stand } from "../api";
-import { drawDot, drawFloor, drawLabel, useCanvas } from "./canvas";
+import { drawDot, drawFloor, drawLabels, siteBlocks, useCanvas } from "./canvas";
 
 const PALETTE = ["--p1", "--p2", "--p3", "--p4", "--p5"];
 
@@ -61,7 +61,7 @@ type Props = {
 export function MapCanvas({ frame, stands, ghosts, colors, label, title, sweep, children }: Props) {
   const ref = useCanvas((pen) => {
     const tf = frame && drawFloor(pen, frame);
-    if (!tf) return;
+    if (!frame || !tf) return;
     const { ctx, token } = pen;
     const color = (pid: string) => token(dotColor(colors, pid));
     ctx.globalAlpha = 0.22;
@@ -74,17 +74,19 @@ export function MapCanvas({ frame, stands, ghosts, colors, label, title, sweep, 
     }
     ctx.globalAlpha = 1;
 
-    for (const s of stands) {
+    const labels = stands.map((s) => {
       const [x, y] = tf(s.x, s.y);
       drawDot(pen, x, y, color(s.player_id));
-      drawLabel(pen, s.agent.slice(0, 2).toUpperCase() + (s.has_operator ? " Op" : ""), x, y);
-    }
+      return { text: s.agent.slice(0, 2).toUpperCase() + (s.has_operator ? " Op" : ""), x, y };
+    });
+    drawLabels(pen, labels, siteBlocks(frame, tf));
   });
 
   return (
     <figure className="map-panel">
       <figcaption className="view-tag">
         <span>{title}</span>
+        {frame && !frame.site_letters_verified && <span className="unverified">Site letters unverified</span>}
       </figcaption>
       <div className="map-frame chamfer">
         <canvas ref={ref} className="map-canvas" role="img" aria-label={label} />

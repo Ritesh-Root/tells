@@ -287,15 +287,66 @@ export function drawDot({ ctx, token }: Pen, x: number, y: number, color: string
   ctx.fill();
 }
 
-/** Agent initials drawn beside a player's dot, with a halo that keeps them readable over the floor. */
-export function drawLabel({ ctx, token, font }: Pen, text: string, x: number, y: number) {
-  ctx.textAlign = "left";
+/** A site letter as a circle that agent tags keep clear of: 16 px covers the 28px letter's corners. */
+export const siteBlocks = (frame: MapFrame, tf: Transform) =>
+  frame.sites.map((site) => {
+    const [x, y] = tf(site.x, site.y);
+    return { x, y, r: 16 };
+  });
+
+const DOT_GAP = 11; // dot centre to the near edge of a beside tag (radius 8 plus a 3px gap)
+
+/** Where a tag of `w`×`h` sits relative to its dot at (x, y): right (the default), left, above, below. */
+const tagSpots = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => [
+  { x: x + DOT_GAP + w / 2, y },
+  { x: x - DOT_GAP - w / 2, y },
+  { x, y: y - DOT_GAP + 1 - h / 2 },
+  { x, y: y + DOT_GAP - 1 + h / 2 },
+];
+
+const hitsCircle = (box: Box, c: { x: number; y: number; r: number }) =>
+  Math.hypot(
+    Math.max(box.x - box.w / 2, Math.min(c.x, box.x + box.w / 2)) - c.x,
+    Math.max(box.y - box.h / 2, Math.min(c.y, box.y + box.h / 2)) - c.y,
+  ) < c.r;
+
+/**
+ * Centre of each agent tag, in order: the first of right, left, above, below of its dot that
+ * touches no site-letter circle and no tag already placed. When none is free the tag keeps the
+ * default (right) spot: a tag is moved, never dropped.
+ */
+export function placeTags(
+  dots: { x: number; y: number; w: number; h: number }[],
+  blocked: { x: number; y: number; r: number }[],
+): { x: number; y: number }[] {
+  const placed: Box[] = [];
+  return dots.map((dot) => {
+    const spots = tagSpots(dot).map((p) => ({ ...p, w: dot.w, h: dot.h }));
+    const free = spots.find(
+      (b) => !blocked.some((c) => hitsCircle(b, c)) && !placed.some((o) => overlaps(b, o)),
+    );
+    const at = free ?? spots[0];
+    placed.push(at);
+    return { x: at.x, y: at.y };
+  });
+}
+
+/** Agent initials beside their dots, with a halo that keeps them readable over the floor; each is placed clear of site letters and other tags. */
+export function drawLabels(
+  { ctx, token, font }: Pen,
+  labels: { text: string; x: number; y: number }[],
+  blocked: { x: number; y: number; r: number }[],
+) {
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = font(11, 600, "mono");
   ctx.lineJoin = "round";
   ctx.lineWidth = 3;
   ctx.strokeStyle = token("--bg");
-  ctx.strokeText(text, x + 11, y + 0.5);
   ctx.fillStyle = token("--text");
-  ctx.fillText(text, x + 11, y + 0.5);
+  const boxes = labels.map((l) => ({ ...l, w: Math.ceil(ctx.measureText(l.text).width), h: 13 }));
+  placeTags(boxes, blocked).forEach(({ x, y }, i) => {
+    ctx.strokeText(boxes[i].text, x, y + 0.5);
+    ctx.fillText(boxes[i].text, x, y + 0.5);
+  });
 }

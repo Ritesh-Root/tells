@@ -317,40 +317,61 @@ th,
   margin-top: 10px;
 }
 
-@media (min-width: 760px) {
-  /* the second row takes any extra height, so the rounds stay right under the maps */
-  .layout {
-    grid-template-columns: 320px minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-
-  .overview {
-    grid-row: span 2;
-  }
+/* the maps and the rounds under them: one flow below 1680px, two scrolling columns from 760px */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
 }
 
-@media (min-width: 1680px) {
+/* From 760px the page is a fixed shell: the cards list and the maps column scroll on their own, so
+   choosing a card never scrolls the page and the maps stay in view. */
+@media (min-width: 760px) {
   body {
     height: 100dvh;
   }
 
   .layout {
-    grid-template-columns: 320px minmax(0, 1fr) 380px;
-    grid-template-rows: none;
+    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     min-height: 0;
     padding-block: 0;
   }
 
   .overview,
+  .workspace {
+    overflow-y: auto;
+    padding-block: 20px;
+    /* room for the focus ring inside the scrolling columns */
+    padding-inline: 4px;
+    margin-inline: -4px;
+  }
+
+  /* A card that collapses above the one you pick would push it down. Scroll anchoring holds the
+     picked card still, but only when it is the anchor: everything else in the column is out, the
+     list item holding the focused card is in. */
+  .overview > :not(.cards),
+  .cards > li:not(:focus-within) {
+    overflow-anchor: none;
+  }
+}
+
+@media (min-width: 1680px) {
+  .layout {
+    grid-template-columns: 320px minmax(0, 1fr) 380px;
+  }
+
+  .workspace {
+    display: contents;
+  }
+
   .stage,
   .evidence {
     overflow-y: auto;
     padding-block: 20px;
-    grid-row: auto;
   }
 
-  /* room for the focus ring inside the scrolling columns */
-  .overview,
   .evidence {
     padding-inline: 4px;
     margin-inline: -4px;
@@ -753,6 +774,16 @@ select option {
   display: flex;
 }
 
+.view-tag > .unverified {
+  padding: 3px 0 1px 10px;
+  background: none;
+  color: var(--text-dim);
+  font: 500 11px / 1.9 var(--font-mono);
+  letter-spacing: 0.08em;
+  clip-path: none;
+  text-transform: none;
+}
+
 .view-tag > span {
   padding: 3px 18px 1px 10px;
   background: var(--accent);
@@ -816,6 +847,80 @@ select option {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Reactions: each finding is one sentence and a button to its rounds */
+.stage .tab:not(:first-child) {
+  margin-top: 14px;
+}
+
+.reactions {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+}
+
+.findings {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.finding {
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+
+.finding:hover {
+  background: var(--surface-2);
+}
+
+.more-findings {
+  display: grid;
+  gap: 4px;
+  color: var(--text-dim);
+}
+
+.more-summary {
+  width: fit-content;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+
+.more-findings[open] > .more-summary {
+  margin-bottom: 8px;
+}
+
+/* The rounds filter: what is shown, and the way out */
+.filter-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.clear {
+  min-height: 30px;
+  padding: 3px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 600 14px / 1 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.clear:hover {
+  --frame: var(--accent);
 }
 
 /* Rounds table */

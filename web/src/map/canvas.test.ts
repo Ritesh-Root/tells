@@ -3,7 +3,16 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import type { MapFrame } from "../api";
-import { clearTagY, edgePath, fitBitmap, floorPath, type Pen, tokenReader, useCanvas } from "./canvas";
+import {
+  clearTagY,
+  edgePath,
+  fitBitmap,
+  floorPath,
+  type Pen,
+  placeTags,
+  tokenReader,
+  useCanvas,
+} from "./canvas";
 
 test("fitBitmap resizes the bitmap only when the css size or devicePixelRatio changed", () => {
   let writes = 0;
@@ -182,4 +191,53 @@ test("edgePath traces only the silhouette's outer edges, not the seams between w
     ].sort(),
   );
   vi.unstubAllGlobals();
+});
+
+const clear = (
+  tag: { x: number; y: number },
+  w: number,
+  h: number,
+  c: { x: number; y: number; r: number },
+) => {
+  // box-circle test: the nearest point of the box to the centre must lie farther than the radius
+  const nx = Math.max(tag.x - w / 2, Math.min(c.x, tag.x + w / 2));
+  const ny = Math.max(tag.y - h / 2, Math.min(c.y, tag.y + h / 2));
+  return Math.hypot(nx - c.x, ny - c.y) >= c.r;
+};
+
+test("placeTags keeps a clear tag at the default offset, right of its dot", () => {
+  expect(placeTags([{ x: 100, y: 100, w: 20, h: 13 }], [])).toEqual([{ x: 121, y: 100 }]);
+});
+
+test("placeTags moves a tag off a site letter and off another tag", () => {
+  const letter = { x: 121, y: 100, r: 14 };
+  const [moved] = placeTags([{ x: 100, y: 100, w: 20, h: 13 }], [letter]);
+  expect(moved).not.toEqual({ x: 121, y: 100 });
+  expect(clear(moved, 20, 13, letter)).toBe(true);
+  // the second dot's default tag would sit on the first dot's tag
+  const [a, b] = placeTags(
+    [
+      { x: 100, y: 100, w: 20, h: 13 },
+      { x: 100, y: 106, w: 20, h: 13 },
+    ],
+    [],
+  );
+  expect(a).toEqual({ x: 121, y: 100 });
+  const apart = Math.abs(a.x - b.x) >= 20 || Math.abs(a.y - b.y) >= 13;
+  expect(apart).toBe(true);
+});
+
+test("placeTags keeps every tag when no position is free", () => {
+  const dot = { x: 100, y: 100, w: 20, h: 13 };
+  // a wall of site circles around the dot covers all four positions
+  const walls = [
+    { x: 121, y: 100, r: 14 },
+    { x: 79, y: 100, r: 14 },
+    { x: 100, y: 83, r: 14 },
+    { x: 100, y: 117, r: 14 },
+  ];
+  expect(placeTags([dot, { ...dot, x: 300 }], walls)).toEqual([
+    { x: 121, y: 100 },
+    { x: 321, y: 100 },
+  ]);
 });
