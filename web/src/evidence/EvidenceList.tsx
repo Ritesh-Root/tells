@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import type { Group, RoundRef } from "../api";
 import type { RoundFilter } from "../setups/FormationCard";
 
@@ -11,38 +10,50 @@ type Props = {
   selectedRound: string | null;
   labelledBy: string;
   onReplay: (round: RoundRef) => void;
+};
+
+type BarProps = {
+  group: Pick<Group, "members">;
+  filter: RoundFilter;
   onClear: () => void;
 };
 
+/**
+ * What the rounds filter shows and the way out. It sits at the top of the workspace column, pinned
+ * there, so it stays in view however far that column is scrolled.
+ */
+export function FilterBar({ group, filter, onClear }: BarProps) {
+  const shown = group.members.filter((m) => filter.keys.includes(roundKey(m))).length;
+  // pooled reaction keys can name rounds of other formations; say so rather than imply a short list is the whole set
+  const elsewhere = filter.keys.length - shown;
+  return (
+    <p className="filter-bar">
+      <span className="filter-text">{`Showing ${shown} of ${group.members.length} rounds · ${filter.label}${elsewhere > 0 ? ` · ${elsewhere} more in other formations` : ""}`}</span>
+      <button
+        type="button"
+        className="clear chamfer-sm"
+        onClick={() => {
+          onClear();
+          // the button leaves with the bar; the table is the stable place to land
+          document.querySelector<HTMLElement>(".table-wrap")?.focus();
+        }}
+      >
+        Clear filter
+      </button>
+    </p>
+  );
+}
+
 /** The member rounds behind the selected formation or variant, oldest first. */
-export function EvidenceList({ group, filter, selectedRound, labelledBy, onReplay, onClear }: Props) {
-  const wrap = useRef<HTMLElement>(null);
+export function EvidenceList({ group, filter, selectedRound, labelledBy, onReplay }: Props) {
   const medoid = roundKey(group.medoid);
   const rows = filter ? group.members.filter((m) => filter.keys.includes(roundKey(m))) : group.members;
-  // pooled reaction keys can name rounds of other formations; say so rather than imply a short list is the whole set
-  const elsewhere = filter ? filter.keys.length - rows.length : 0;
   return (
     <>
-      {filter && (
-        <p className="filter-line">
-          <span className="meta">{`Showing ${rows.length} of ${group.members.length} rounds · ${filter.label}${elsewhere > 0 ? ` · ${elsewhere} more in other formations` : ""}`}</span>
-          <button
-            type="button"
-            className="clear chamfer-sm"
-            onClick={() => {
-              onClear();
-              // the button leaves with the filter line; the table is the stable place to land
-              wrap.current?.focus();
-            }}
-          >
-            Clear filter
-          </button>
-        </p>
-      )}
       {/* the frame stays put while the region inside scrolls sideways on narrow screens */}
       <div className="table-frame chamfer">
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard */}
-        <section ref={wrap} className="table-wrap" aria-labelledby={labelledBy} tabIndex={0}>
+        <section className="table-wrap" aria-labelledby={labelledBy} tabIndex={0}>
           <table aria-labelledby={labelledBy}>
             <thead>
               <tr>

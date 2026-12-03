@@ -10,6 +10,8 @@ type Props = {
   variant: string | null;
   /** null picks a formation alone; a variant id picks it inside its formation. */
   onSelect: (formation: string, variant: string | null) => void;
+  /** The id of the rounds filter now set, if any. */
+  filterId: string | null;
   onFilter: (filter: RoundFilter) => void;
 };
 
@@ -42,7 +44,7 @@ function Others({ list }: { list: SetupsResponse["other_formations"] }) {
 }
 
 /** The headline, ranked formation cards and the pooled rest; or the API's reason with the counts behind it. */
-export function FormationList({ data, formation, variant, onSelect, onFilter }: Props) {
+export function FormationList({ data, formation, variant, onSelect, filterId, onFilter }: Props) {
   const headline = data.defense_rounds > 0 ? <Headline data={data} /> : null;
   if (data.reason || data.formations.length === 0) {
     return (
@@ -84,6 +86,7 @@ export function FormationList({ data, formation, variant, onSelect, onFilter }: 
               baseline={data.baseline}
               comp={data.comp}
               onSelect={(v) => onSelect(f.formation, v)}
+              filterId={filterId}
               onFilter={onFilter}
             />
           </li>

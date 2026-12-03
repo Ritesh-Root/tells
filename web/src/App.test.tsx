@@ -222,3 +222,39 @@ test("a how-it-lost button filters the rounds table to its rounds", async () => 
   expect(host.querySelectorAll(".evidence tbody tr")).toHaveLength(1);
   await unmount();
 });
+
+const lostRounds = {
+  lost: 2,
+  plants: [{ site: "A", count: 1, median_t: 40, alive: ["5v5"], rounds: [["g", 2]] as [string, number][] }],
+  no_plant: { count: 1, rounds: [["g", 3]] as [string, number][] },
+};
+
+test("a filter shows a bar at the top of the workspace column and marks the button that set it", async () => {
+  api.setups = response({ formations: [formation({ formation: F, rounds: 3, how_lost: lostRounds })] });
+  const { host, unmount } = await mount("/?team=t1&map=haven");
+  const part = () => host.querySelector<HTMLButtonElement>(".how-lost button");
+  expect(host.querySelector(".filter-bar")).toBeNull();
+  expect(part()?.getAttribute("aria-pressed")).toBe("false");
+  await act(async () => part()?.click());
+  const bar = host.querySelector(".filter-bar");
+  expect(bar?.parentElement?.classList.contains("workspace")).toBe(true);
+  expect(bar?.previousElementSibling).toBeNull();
+  expect(bar?.textContent).toContain("Showing 1 of 3 rounds · planted A ×1 · median 40 s");
+  expect(part()?.getAttribute("aria-pressed")).toBe("true");
+  const clear = [...(bar?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Clear filter");
+  await act(async () => clear?.click());
+  expect(host.querySelector(".filter-bar")).toBeNull();
+  expect(part()?.getAttribute("aria-pressed")).toBe("false");
+  expect(document.activeElement).toBe(host.querySelector(".table-wrap"));
+  await unmount();
+});
+
+test("the replay heading carries the round's formation", async () => {
+  api.setups = response({ formations: [formation({ formation: F, rounds: 3 })] });
+  api.round = { game_id: "g", round_no: 2, end_t: 60, later_t: 25, opening_t: 5, players: [], events: [] };
+  const { host, unmount } = await mount("/?team=t1&map=haven&round=g%3A2");
+  expect(host.querySelector(".replay-title")?.textContent).toBe(
+    `Round 2 vs Bravo · 2026-09-02 · Lost · ${F}`,
+  );
+  await unmount();
+});

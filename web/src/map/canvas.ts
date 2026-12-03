@@ -310,22 +310,36 @@ const hitsCircle = (box: Box, c: { x: number; y: number; r: number }) =>
     Math.max(box.y - box.h / 2, Math.min(c.y, box.y + box.h / 2)) - c.y,
   ) < c.r;
 
+const insideBounds = (b: Box, { w, h }: { w: number; h: number }) =>
+  b.x - b.w / 2 >= 0 && b.x + b.w / 2 <= w && b.y - b.h / 2 >= 0 && b.y + b.h / 2 <= h;
+
+/** Pulls a tag's centre in so its whole box lies within the canvas (a box wider than the canvas centres). */
+const clampInto = (b: Box, { w, h }: { w: number; h: number }): Box => ({
+  ...b,
+  x: Math.max(b.w / 2, Math.min(w - b.w / 2, b.x)),
+  y: Math.max(b.h / 2, Math.min(h - b.h / 2, b.y)),
+});
+
 /**
  * Centre of each agent tag, in order: the first of right, left, above, below of its dot that
- * touches no site-letter circle and no tag already placed. When none is free the tag keeps the
- * default (right) spot: a tag is moved, never dropped.
+ * stays inside the canvas and touches no site-letter circle and no tag already placed. When none
+ * is free the default (right) spot is clamped into the canvas: a tag is moved, never dropped.
  */
 export function placeTags(
   dots: { x: number; y: number; w: number; h: number }[],
   blocked: { x: number; y: number; r: number }[],
+  bounds: { w: number; h: number },
 ): { x: number; y: number }[] {
   const placed: Box[] = [];
   return dots.map((dot) => {
     const spots = tagSpots(dot).map((p) => ({ ...p, w: dot.w, h: dot.h }));
     const free = spots.find(
-      (b) => !blocked.some((c) => hitsCircle(b, c)) && !placed.some((o) => overlaps(b, o)),
+      (b) =>
+        insideBounds(b, bounds) &&
+        !blocked.some((c) => hitsCircle(b, c)) &&
+        !placed.some((o) => overlaps(b, o)),
     );
-    const at = free ?? spots[0];
+    const at = free ?? clampInto(spots[0], bounds);
     placed.push(at);
     return { x: at.x, y: at.y };
   });
@@ -333,7 +347,7 @@ export function placeTags(
 
 /** Agent initials beside their dots, with a halo that keeps them readable over the floor; each is placed clear of site letters and other tags. */
 export function drawLabels(
-  { ctx, token, font }: Pen,
+  { ctx, token, font, width, height }: Pen,
   labels: { text: string; x: number; y: number }[],
   blocked: { x: number; y: number; r: number }[],
 ) {
@@ -344,8 +358,9 @@ export function drawLabels(
   ctx.lineWidth = 3;
   ctx.strokeStyle = token("--bg");
   ctx.fillStyle = token("--text");
-  const boxes = labels.map((l) => ({ ...l, w: Math.ceil(ctx.measureText(l.text).width), h: 13 }));
-  placeTags(boxes, blocked).forEach(({ x, y }, i) => {
+  // +3 on the width: the halo stroke reaches 1.5px past the glyphs
+  const boxes = labels.map((l) => ({ ...l, w: Math.ceil(ctx.measureText(l.text).width) + 3, h: 13 }));
+  placeTags(boxes, blocked, { w: width, h: height }).forEach(({ x, y }, i) => {
     ctx.strokeText(boxes[i].text, x, y + 0.5);
     ctx.fillText(boxes[i].text, x, y + 0.5);
   });

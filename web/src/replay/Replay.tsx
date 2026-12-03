@@ -174,6 +174,11 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
           aria-label={`Round ${detail.round_no} at ${Math.floor(t)} s: ${aliveOurs} of the scouted team and ${visible.length - aliveOurs} opponents alive`}
         />
       </div>
+      <p className="meta replay-legend">
+        Filled dots: the scouted team; hollow dots: opponents. ✕ kill, ◆ plant, small square with a tick: an
+        ability cast and where it aimed. On the timeline, short ticks are hits and the two tall ticks are the
+        Opening and {detail.later_t} s snapshots.
+      </p>
       <div className="replay-bar chamfer">
         <button type="button" className="ctl play chamfer-sm" onClick={toggle}>
           <svg className="play-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -246,11 +251,6 @@ export function Replay({ detail, frame, lineup, teamId, title, onClose }: Props)
       </div>
       <p className="meta">
         Positions are event-sampled (about 1.6 s apart); movement between samples is interpolated.
-      </p>
-      <p className="meta">
-        Filled dots: the scouted team; hollow dots: opponents. ✕ kill, ◆ plant, small square with a tick: an
-        ability cast and where it aimed. On the timeline, short ticks are hits and the two tall ticks are the
-        Opening and {detail.later_t} s snapshots.
       </p>
     </div>
   );

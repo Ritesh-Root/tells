@@ -13,7 +13,7 @@ import {
 import glyph from "./assets/glyph.svg";
 import band from "./assets/header-band.svg";
 import slash from "./assets/slash.svg";
-import { EvidenceList, roundKey } from "./evidence/EvidenceList";
+import { EvidenceList, FilterBar, roundKey } from "./evidence/EvidenceList";
 import { dotColor, MapCanvas, setupColors } from "./map/MapCanvas";
 import { Replay } from "./replay/Replay";
 import { agentName, type RoundFilter } from "./setups/FormationCard";
@@ -176,6 +176,7 @@ export function App() {
       `Round ${member.round_no} vs ${member.opponent}`,
       member.date,
       member.won === null ? "—" : member.won ? "Won" : "Lost",
+      formation?.formation,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -281,6 +282,7 @@ export function App() {
               formation={formation?.formation ?? null}
               variant={variant?.setup_id ?? null}
               onSelect={(f, v) => choose({ team, map, formation: f, variant: v, round: null })}
+              filterId={roundFilter?.id ?? null}
               onFilter={onFilter}
             />
           )}
@@ -288,6 +290,9 @@ export function App() {
 
         {/* one scrolling column from 760px, so the maps stay in view while the cards list scrolls; the two sections are flat grid items again from 1680px */}
         <div className="workspace">
+          {src && roundFilter && (
+            <FilterBar group={src} filter={roundFilter} onClear={() => onFilter(null)} />
+          )}
           <section className="stage">
             <Tab>{member ? "Replay" : "Positions"}</Tab>
             {frame.error && (
@@ -380,7 +385,11 @@ export function App() {
             {formation && (
               <>
                 <Tab>Reactions</Tab>
-                <Reactions reactions={formation.reactions} onFilter={onFilter} />
+                <Reactions
+                  reactions={formation.reactions}
+                  filterId={roundFilter?.id ?? null}
+                  onFilter={onFilter}
+                />
               </>
             )}
           </section>
@@ -394,7 +403,6 @@ export function App() {
                 selectedRound={round}
                 labelledBy="evidence-h"
                 onReplay={onReplay}
-                onClear={() => onFilter(null)}
               />
             ) : team && map && !d && !setups.error ? (
               <p className="meta">Loading setups…</p>

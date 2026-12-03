@@ -27,6 +27,7 @@ async function render(f: Formation, props: Partial<Parameters<typeof FormationCa
     baseline,
     comp: COMP,
     onSelect: () => {},
+    filterId: null,
     onFilter: () => {},
     ...props,
   };
@@ -34,12 +35,15 @@ async function render(f: Formation, props: Partial<Parameters<typeof FormationCa
   return host;
 }
 
-test("shows k of n rounds and the likely range, never the word range alone", async () => {
+test("the share says of what, and the line under it says what other matches could show", async () => {
   const host = await render(formation());
   expect(host.querySelector(".share")?.textContent).toBe("30%");
+  expect(host.querySelector(".of")?.textContent).toBe("of their defense rounds");
   expect(host.querySelector(".whisker")).not.toBeNull();
-  expect(host.textContent).toContain("3 of 36 rounds");
-  expect(host.textContent).toContain("likely 10–50%");
+  expect(host.querySelector(".interval")?.textContent).toBe(
+    "3 of 36 rounds · could be 10–50% in other matches",
+  );
+  expect(host.textContent).not.toContain("likely");
   expect(host.textContent).not.toMatch(/\brange\b/i);
   expect(host.textContent).toContain("3/10 rounds · 2 series · 2 opponents");
 });
@@ -60,7 +64,8 @@ test("one series: words instead of a percentage and whisker", async () => {
   );
   expect(host.querySelector(".share")).toBeNull();
   expect(host.querySelector(".whisker")).toBeNull();
-  expect(host.textContent).not.toContain("likely");
+  expect(host.textContent).not.toContain("could be");
+  expect(host.textContent).not.toContain("their defense rounds");
   expect(host.textContent?.match(/seen 3 times vs Bravo, one match/g)).toHaveLength(1);
 });
 
@@ -115,22 +120,47 @@ const lost = {
   no_plant: { count: 1, rounds: [["g", 6]] as [string, number][] },
 };
 
-test("how-it-lost parts are buttons that call onFilter with their round keys", async () => {
+test("how-it-lost is a list: a lead line, then one button per part, no comma separators", async () => {
   const onFilter = vi.fn();
   const host = await render(formation({ how_lost: lost }), { onFilter });
-  const line = host.querySelector(".how-lost");
-  expect(line?.textContent).toBe(
-    "Lost 5: planted C ×3 (median 52 s; 5v5, 5v4, 4v4), planted site unknown ×1 (median 30 s; ?), no plant ×1",
-  );
-  const buttons = [...(line?.querySelectorAll("button") ?? [])];
+  const box = host.querySelector(".how-lost");
+  expect(box?.querySelector(".lost-lead")?.textContent).toBe("Lost 5");
+  const items = [...(box?.querySelectorAll("ul > li") ?? [])];
+  expect(items.map((li) => li.textContent)).toEqual([
+    "planted C ×3 · median 52 s · alive at plant (atk v def): 5v5, 5v4, 4v4",
+    "planted site unknown ×1 · median 30 s · alive at plant (atk v def): ?",
+    "no plant ×1",
+  ]);
+  // nothing between the items to wrap onto a new line
+  expect(box?.textContent).not.toMatch(/,\s*(planted|no plant)/);
+  const buttons = [...(box?.querySelectorAll("button") ?? [])];
   expect(buttons).toHaveLength(3);
   await act(async () => buttons[0].click());
   expect(onFilter).toHaveBeenCalledWith({
-    label: "planted C ×3 (median 52 s; 5v5, 5v4, 4v4)",
+    id: "2 A · 1 B · 2 C|planted C ×3 · median 52 s · alive at plant (atk v def): 5v5, 5v4, 4v4",
+    label: "planted C ×3 · median 52 s · alive at plant (atk v def): 5v5, 5v4, 4v4",
     keys: ["g:2", "g:3", "g:4"],
   });
   await act(async () => buttons[2].click());
-  expect(onFilter).toHaveBeenLastCalledWith({ label: "no plant ×1", keys: ["g:6"] });
+  expect(onFilter).toHaveBeenLastCalledWith({
+    id: "2 A · 1 B · 2 C|no plant ×1",
+    label: "no plant ×1",
+    keys: ["g:6"],
+  });
+});
+
+test("the part that set the filter is aria-pressed until it clears", async () => {
+  const id = "2 A · 1 B · 2 C|no plant ×1";
+  const pressed = async (filterId: string | null) => {
+    document.body.innerHTML = "";
+    const host = await render(formation({ how_lost: lost }), { filterId });
+    return [...host.querySelectorAll<HTMLButtonElement>(".how-lost button")].map((b) =>
+      b.getAttribute("aria-pressed"),
+    );
+  };
+  expect(await pressed(null)).toEqual(["false", "false", "false"]);
+  expect(await pressed(id)).toEqual(["false", "false", "true"]);
+  expect(await pressed("some other card|no plant ×1")).toEqual(["false", "false", "false"]);
 });
 
 test("site unknown and no plant parts render, and no plant is left out at zero", async () => {
@@ -156,7 +186,7 @@ test("variants are listed on every card, so selecting never changes a card's hei
   expect(idle.querySelectorAll(".variants > li")).toHaveLength(2);
   expect(idle.querySelectorAll('.variants [aria-pressed="true"]')).toHaveLength(0);
   const lostRows = await render(formation({ variants: [variant({ how_lost: lost })] }));
-  expect(lostRows.querySelector(".variants .how-lost")?.textContent).toContain("Lost 5:");
+  expect(lostRows.querySelector(".variants .how-lost")?.textContent).toContain("Lost 5");
   document.body.innerHTML = "";
   const onSelect = vi.fn();
   const host = await render(f, { selected: true, variantId: "2 A · 1 B · 2 C#2", onSelect });
@@ -170,10 +200,20 @@ test("variants are listed on every card, so selecting never changes a card's hei
   expect(onSelect).toHaveBeenCalledWith("2 A · 1 B · 2 C#1");
 });
 
+test("every card with variants heads the rows with what a variant is", async () => {
+  const head = "Variants · same head-count, players in nearly the same spots";
+  const host = await render(formation({ variants: [variant()] }));
+  const list = host.querySelector(".variants");
+  expect(host.querySelector(".variants-head")?.textContent).toBe(head);
+  expect(list?.getAttribute("aria-labelledby")).toBe(host.querySelector(".variants-head")?.id);
+  document.body.innerHTML = "";
+  expect((await render(formation())).querySelector(".variants-head")).toBeNull();
+});
+
 test("a variant shows its how-it-lost line only when it lost", async () => {
   const f = formation({ variants: [variant({ how_lost: lost })] });
   const host = await render(f, { selected: true });
-  expect(host.querySelector(".variants .how-lost")?.textContent).toContain("Lost 5:");
+  expect(host.querySelector(".variants .how-lost")?.textContent).toContain("Lost 5");
   document.body.innerHTML = "";
   const none = await render(formation({ variants: [variant()] }), { selected: true });
   expect(none.querySelector(".variants .how-lost")).toBeNull();

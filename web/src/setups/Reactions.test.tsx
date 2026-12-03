@@ -33,7 +33,9 @@ const reaction = (over: Partial<Reaction> = {}): Reaction => ({
 
 async function render(reactions: Reaction[], onFilter = vi.fn()) {
   const host = document.body.appendChild(document.createElement("div"));
-  await act(async () => createRoot(host).render(<Reactions reactions={reactions} onFilter={onFilter} />));
+  await act(async () =>
+    createRoot(host).render(<Reactions reactions={reactions} filterId={null} onFilter={onFilter} />),
+  );
   return { host, onFilter };
 }
 
@@ -49,9 +51,23 @@ test("each finding filters the rounds", async () => {
   const { host, onFilter } = await render([reaction()]);
   await act(async () => host.querySelector("button")?.click());
   expect(onFilter).toHaveBeenCalledWith({
+    id: expect.stringMatching(/^reaction\|/),
     label: expect.stringContaining("Alpha"),
     keys: ["g1:2", "g1:7"],
   });
+});
+
+test("the finding that set the filter is aria-pressed", async () => {
+  const { host, onFilter } = await render([reaction()]);
+  expect(host.querySelector("button")?.getAttribute("aria-pressed")).toBe("false");
+  await act(async () => host.querySelector("button")?.click());
+  const { id } = onFilter.mock.calls[0][0];
+  document.body.innerHTML = "";
+  const on = document.body.appendChild(document.createElement("div"));
+  await act(async () =>
+    createRoot(on).render(<Reactions reactions={[reaction()]} onFilter={onFilter} filterId={id} />),
+  );
+  expect(on.querySelector("button")?.getAttribute("aria-pressed")).toBe("true");
 });
 
 test("shows the floors line when there are no findings", async () => {

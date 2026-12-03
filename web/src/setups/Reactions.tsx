@@ -9,7 +9,9 @@ const rate = (r: Reaction) => r.moved / r.rounds;
 const byRate = (a: Reaction, b: Reaction) => rate(b) - rate(a) || b.moved - a.moved;
 const key = (r: Reaction) => `${r.player_id}:${r.from}:${r.to}:${r.side}`;
 
-function Findings({ list, onFilter }: { list: Reaction[]; onFilter: (filter: RoundFilter) => void }) {
+type FilterProps = { filterId: string | null; onFilter: (filter: RoundFilter) => void };
+
+function Findings({ list, filterId, onFilter }: FilterProps & { list: Reaction[] }) {
   return (
     <ul className="findings">
       {list.map((r) => (
@@ -17,9 +19,11 @@ function Findings({ list, onFilter }: { list: Reaction[]; onFilter: (filter: Rou
           <button
             type="button"
             className="finding"
+            aria-pressed={`reaction|${key(r)}` === filterId}
             title="Show these rounds"
             onClick={() =>
               onFilter({
+                id: `reaction|${key(r)}`,
                 label: `${r.name} to ${r.to} after ${r.side}-side contact`,
                 keys: r.round_keys.map(([game_id, round_no]) => roundKey({ game_id, round_no })),
               })
@@ -33,13 +37,12 @@ function Findings({ list, onFilter }: { list: Reaction[]; onFilter: (filter: Rou
   );
 }
 
-type Props = {
+type Props = FilterProps & {
   reactions: Reaction[];
-  onFilter: (filter: RoundFilter) => void;
 };
 
 /** Where players moved after an early contact, pooled over the team and map: the top 5 by rate, the rest behind a disclosure. */
-export function Reactions({ reactions, onFilter }: Props) {
+export function Reactions({ reactions, filterId, onFilter }: Props) {
   const sorted = [...reactions].sort(byRate);
   return (
     <div className="reactions">
@@ -48,11 +51,11 @@ export function Reactions({ reactions, onFilter }: Props) {
         <p className="meta">No reaction passes the floors (3 rounds, 2 series, above the no-contact rate).</p>
       ) : (
         <>
-          <Findings list={sorted.slice(0, SHOWN)} onFilter={onFilter} />
+          <Findings list={sorted.slice(0, SHOWN)} filterId={filterId} onFilter={onFilter} />
           {sorted.length > SHOWN && (
             <details className="more-findings">
               <summary className="more-summary">{`Show all ${sorted.length}`}</summary>
-              <Findings list={sorted.slice(SHOWN)} onFilter={onFilter} />
+              <Findings list={sorted.slice(SHOWN)} filterId={filterId} onFilter={onFilter} />
             </details>
           )}
         </>

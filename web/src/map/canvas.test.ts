@@ -205,13 +205,15 @@ const clear = (
   return Math.hypot(nx - c.x, ny - c.y) >= c.r;
 };
 
+const BIG = { w: 1000, h: 1000 };
+
 test("placeTags keeps a clear tag at the default offset, right of its dot", () => {
-  expect(placeTags([{ x: 100, y: 100, w: 20, h: 13 }], [])).toEqual([{ x: 121, y: 100 }]);
+  expect(placeTags([{ x: 100, y: 100, w: 20, h: 13 }], [], BIG)).toEqual([{ x: 121, y: 100 }]);
 });
 
 test("placeTags moves a tag off a site letter and off another tag", () => {
   const letter = { x: 121, y: 100, r: 14 };
-  const [moved] = placeTags([{ x: 100, y: 100, w: 20, h: 13 }], [letter]);
+  const [moved] = placeTags([{ x: 100, y: 100, w: 20, h: 13 }], [letter], BIG);
   expect(moved).not.toEqual({ x: 121, y: 100 });
   expect(clear(moved, 20, 13, letter)).toBe(true);
   // the second dot's default tag would sit on the first dot's tag
@@ -221,6 +223,7 @@ test("placeTags moves a tag off a site letter and off another tag", () => {
       { x: 100, y: 106, w: 20, h: 13 },
     ],
     [],
+    BIG,
   );
   expect(a).toEqual({ x: 121, y: 100 });
   const apart = Math.abs(a.x - b.x) >= 20 || Math.abs(a.y - b.y) >= 13;
@@ -236,8 +239,33 @@ test("placeTags keeps every tag when no position is free", () => {
     { x: 100, y: 83, r: 14 },
     { x: 100, y: 117, r: 14 },
   ];
-  expect(placeTags([dot, { ...dot, x: 300 }], walls)).toEqual([
+  expect(placeTags([dot, { ...dot, x: 300 }], walls, BIG)).toEqual([
     { x: 121, y: 100 },
     { x: 321, y: 100 },
   ]);
+});
+
+const inside = (t: { x: number; y: number }, w: number, h: number, b: { w: number; h: number }) =>
+  t.x - w / 2 >= 0 && t.x + w / 2 <= b.w && t.y - h / 2 >= 0 && t.y + h / 2 <= b.h;
+
+test("placeTags moves a tag that would cross the right edge to the other side of its dot", () => {
+  const bounds = { w: 300, h: 200 };
+  const [tag] = placeTags([{ x: 290, y: 100, w: 20, h: 13 }], [], bounds);
+  expect(tag).toEqual({ x: 269, y: 100 });
+  expect(inside(tag, 20, 13, bounds)).toBe(true);
+});
+
+test("placeTags clamps the default into bounds when no offset fits, and never drops a tag", () => {
+  const bounds = { w: 30, h: 13 };
+  // every offset leaves the 30 x 13 canvas: the default is pulled back inside
+  const tags = placeTags(
+    [
+      { x: 15, y: 6, w: 20, h: 13 },
+      { x: 29, y: 12, w: 20, h: 13 },
+    ],
+    [],
+    bounds,
+  );
+  expect(tags).toHaveLength(2);
+  for (const t of tags) expect(inside(t, 20, 13, bounds)).toBe(true);
 });

@@ -355,6 +355,17 @@ th,
   .cards > li:not(:focus-within) {
     overflow-anchor: none;
   }
+
+  /* The filter bar appears at the top of this column: the content moves down for it, and the
+     scroll position stays put rather than being corrected for the shift. */
+  .workspace {
+    overflow-anchor: none;
+  }
+
+  /* sticky offsets count from inside the column's 20px padding; this pins the bar to the very top edge */
+  .workspace > .filter-bar {
+    top: -20px;
+  }
 }
 
 @media (min-width: 1680px) {
@@ -362,12 +373,29 @@ th,
     grid-template-columns: 320px minmax(0, 1fr) 380px;
   }
 
+  /* two columns on the layout's own tracks, with a row above them for the filter bar: the bar
+     spans both and never scrolls away */
   .workspace {
-    display: contents;
+    display: grid;
+    grid-column: 2 / 4;
+    grid-template-columns: subgrid;
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 0;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+  }
+
+  /* here the column does not scroll: the bar has its own row above both columns */
+  .workspace > .filter-bar {
+    grid-column: 1 / -1;
+    top: 0;
+    margin-top: 20px;
   }
 
   .stage,
   .evidence {
+    grid-row: 2;
     overflow-y: auto;
     padding-block: 20px;
   }
@@ -496,7 +524,8 @@ select option {
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     "share whisker"
-    "of interval";
+    "of ."
+    "line line";
   align-items: center;
   column-gap: 16px;
 }
@@ -547,10 +576,9 @@ select option {
 }
 
 .interval {
-  grid-area: interval;
-  margin-top: 2px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  grid-area: line;
+  margin-top: 6px;
+  font: 13px / 1.35 var(--font-body);
   color: var(--text-dim);
 }
 
@@ -589,12 +617,28 @@ select option {
   color: var(--text-dim);
 }
 
+.lost-lead {
+  margin: 0 0 2px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* one part per line, so a long part wraps inside its own item and no separator is left dangling */
+.how-lost ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .part {
   padding: 0;
   border: 0;
   background: none;
   color: var(--text);
   font: inherit;
+  text-align: left;
   text-decoration: underline dotted;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -602,6 +646,13 @@ select option {
 
 .part:hover {
   text-decoration-style: solid;
+}
+
+/* the part that set the rounds filter: a solid red underline, same height, never red text */
+.part[aria-pressed="true"] {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
 }
 
 .agents {
@@ -621,12 +672,19 @@ select option {
 }
 
 /* Variants: a nested list inside the selected card, one rule above it */
+.variants-head {
+  padding-block: 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .variants {
   display: grid;
   gap: 2px;
   margin: 0;
   padding: 0 0 8px;
-  border-top: 1px solid var(--line);
   list-style: none;
 }
 
@@ -883,6 +941,12 @@ select option {
   background: var(--surface-2);
 }
 
+/* the finding that set the rounds filter: a bar and a darker ground, no height change */
+.finding[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
 .more-findings {
   display: grid;
   gap: 4px;
@@ -899,12 +963,28 @@ select option {
   margin-bottom: 8px;
 }
 
-/* The rounds filter: what is shown, and the way out */
-.filter-line {
+/* The rounds filter: what is shown, and the way out. First in the workspace column and pinned to
+   the top of whatever scrolls it, so it stays in view. */
+.filter-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--accent);
+  border-bottom: 1px solid var(--line);
+}
+
+.filter-text {
+  flex: 1 1 24ch;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text);
 }
 
 .clear {
@@ -1069,6 +1149,10 @@ td.opponent {
 }
 
 /* full width so it lines up with the control bar; square until the height cap */
+.replay-legend {
+  max-width: 72ch;
+}
+
 .replay-frame {
   width: 100%;
   max-height: max(320px, calc(100dvh - 320px));
