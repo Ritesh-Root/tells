@@ -13,3 +13,17 @@ OCC_CELL = 200.0
 OCC_MIN_COUNT = 3
 BOOTSTRAP_N = 2000
 BOOTSTRAP_SEED = 7
+# Design spec 4.1: a formation is listed from 3 eligible rounds; smaller ones pool into "Other formations".
+FORMATION_MIN_ROUNDS = 3
+# Design spec 4.1: a formation with fewer than 5 rounds is marked thin evidence.
+THIN_ROUNDS = 5
+# Design spec 4.2: series-bootstrap resamples per formation (may be lowered if latency needs it).
+STABILITY_N = 200
+# Design spec 4.2: fixed seed so stability scores reproduce.
+STABILITY_SEED = 11
+# Design spec 4.2: a variant is stable at mean best-Jaccard >= 0.6.
+STABILITY_MIN_JACCARD = 0.6
+# Design spec 4.2: a variant needs at least half the resamples usable (>= 2 of its rounds drawn).
+STABILITY_MIN_USABLE = 0.5
+# Design spec 4.2: a variant needs rounds from at least 2 series; one series cannot be resampled.
+VARIANT_MIN_SERIES = 2

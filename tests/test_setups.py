@@ -1,7 +1,15 @@
 import numpy as np
 
 from tells.analysis import setups as setups_mod
-from tells.analysis.setups import cluster_setups, formation, matched_distance
+from tells.analysis.setups import (
+    cluster_setups,
+    formation,
+    group_formations,
+    matched_distance,
+    nearest_site,
+    site_area,
+    stability,
+)
 from tells.analysis.snapshots import RoundSnapshots
 
 SITES = [{"label": "A", "x": -5000, "y": 0}, {"label": "B", "x": 0, "y": 5000}, {"label": "C", "x": 5000, "y": 0}]
@@ -11,8 +19,8 @@ L2 = [(-5000, 0), (0, 5000), (500, 4500), (5000, 0), (0, 0)]  # 1 A · 2 B · 1 
 L3 = [(-5000, 0), (0, 5000), (5000, 0), (0, 0), (0, -1500)]  # 1 A · 1 B · 1 C · 2 Mid
 
 
-def _round(rng, round_no, layout, early=False):
-    pts = np.array(layout, dtype=float) + rng.normal(0, 100, (len(layout), 2))
+def _round(rng, round_no, layout, early=False, sd=100.0):
+    pts = np.array(layout, dtype=float) + rng.normal(0, sd, (len(layout), 2))
     opening = [(f"p{i}", float(x), float(y)) for i, (x, y) in enumerate(pts)]
     return RoundSnapshots("g1", round_no, "t1", 8.0, 25.0, early, False, opening, opening)
 
@@ -60,3 +68,92 @@ def test_same_formation_setups_ranked_by_size(monkeypatch):
         ("2 A · 1 B · 1 C · 1 Mid#2", 3),
     ]
     assert other == []
+
+
+F1, F2, F3 = "2 A · 1 B · 1 C · 1 Mid", "1 A · 2 B · 1 C · 1 Mid", "1 A · 1 B · 1 C · 2 Mid"
+
+
+def _series(rounds, per_round=None):
+    """One series per round by default; pass a list of series ids to override."""
+    ids = per_round or [f"s{i}" for i in range(len(rounds))]
+    return {(r.game_id, r.round_no): sid for r, sid in zip(rounds, ids, strict=True)}
+
+
+def test_site_area_is_mid_beyond_radius():
+    sites = [{"label": "A", "x": 0, "y": 0}]
+    assert site_area(2001, 0, sites) == "Mid"
+    assert site_area(1999, 0, sites) == "A"
+
+
+def test_nearest_site_ignores_radius():
+    sites = [{"label": "A", "x": 0, "y": 0}, {"label": "B", "x": 18500, "y": 0}]
+    assert nearest_site(9000, 0, sites) == "A"  # 9000 from A, 9500 from B
+
+
+def test_nearest_site_nan_is_none():
+    assert nearest_site(float("nan"), 0, SITES) is None
+    assert nearest_site(0, float("inf"), SITES) is None
+    assert nearest_site(0, 0, []) is None
+
+
+def test_group_formations_floor_and_other():
+    rng = np.random.default_rng(0)
+    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([L1] * 4 + [L2] * 3 + [L3] * 2)]
+    formations, other = group_formations(rounds, SITES, _series(rounds))
+    assert [(f.formation, len(f.members)) for f in formations] == [(F1, 4), (F2, 3)]
+    assert [(label, len(m)) for label, m in other] == [(F3, 2)]
+    assert all(f.medoid in f.members for f in formations)
+
+
+def test_group_formations_skips_early_contact():
+    rng = np.random.default_rng(0)
+    rounds = [_round(rng, i + 1, L1) for i in range(3)] + [_round(rng, 4, L1, early=True), _round(rng, 5, L3, early=True)]
+    formations, other = group_formations(rounds, SITES, _series(rounds))
+    assert [len(f.members) for f in formations] == [3]
+    assert other == []
+    assert all(not r.early_contact for f in formations for r in f.members)
+
+
+def test_formation_medoid_min_total_distance():
+    rng = np.random.default_rng(0)
+    # Collinear: shifts 0, 800, 400. The 400 round (round 3) is the centre, so it has the smallest row sum.
+    rounds = [_round(rng, i + 1, [(x, y + dy) for x, y in L1], sd=0.0) for i, dy in enumerate([0, 800, 400])]
+    (f,), _ = group_formations(rounds, SITES, _series(rounds))
+    assert f.medoid.round_no == 3
+
+
+def test_variants_need_two_series():
+    rng = np.random.default_rng(0)
+    rounds = [_round(rng, i + 1, L1) for i in range(3)]
+    (f,), _ = group_formations(rounds, SITES, _series(rounds, ["s0"] * 3))
+    assert len(f.members) == 3
+    assert f.variants == []
+
+
+def test_separated_variants_are_stable(monkeypatch):
+    # SITE_RADIUS caps how far a layout can move and keep its label, so pin the threshold below the shift.
+    monkeypatch.setattr(setups_mod, "CLUSTER_THRESHOLD", 600.0)
+    rng = np.random.default_rng(0)
+    shifted = [(x, y + 1200) for x, y in L1]
+    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([L1] * 3 + [shifted] * 3)]
+    (f,), _ = group_formations(rounds, SITES, _series(rounds))
+    assert [(v.setup_id, len(v.members)) for v in f.variants] == [(f"{F1}#1", 3), (f"{F1}#2", 3)]
+    assert all(v.stability is not None and v.stability >= 0.99 for v in f.variants)
+    assert all(v.medoid in v.members for v in f.variants)
+
+
+def test_stability_low_when_cluster_needs_every_series():
+    # 4 series x 2 rounds. The fake clusterer only keeps the cluster together when all 4 series are drawn.
+    def labels(dm):
+        return np.ones(len(dm), dtype=int) if len(dm) == 8 else np.arange(1, len(dm) + 1)
+
+    sid = [f"s{i // 2}" for i in range(8)]
+    (score,) = stability(np.zeros((8, 8)), sid, [list(range(8))], labels=labels)
+    assert score is not None and score < 0.6
+
+
+def test_stability_none_when_rarely_usable():
+    # 2-round cluster in 2 of 20 series: both are drawn in ~40% of resamples, below the 50% floor.
+    sid = [f"s{i}" for i in range(20)]
+    (score,) = stability(np.zeros((20, 20)), sid, [[0, 1]], labels=lambda dm: np.arange(len(dm)))
+    assert score is None
