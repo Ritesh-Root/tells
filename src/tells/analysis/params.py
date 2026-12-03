@@ -33,3 +33,6 @@ PISTOL_ROUNDS = (1, 13)
 # Cache's non-pistol team loadouts have p10 9,750 and p30 20,500, so these cut near the 10th and 30th percentiles.
 ECO_MAX = 10_000
 HALF_MAX = 20_000
+# Design spec 4.5: a reaction needs this many moved rounds, from this many series, and a rate above the no-contact baseline.
+REACTION_MIN_ROUNDS = 3
+REACTION_MIN_SERIES = 2

@@ -68,3 +68,21 @@ def test_round_ended_before_later_t_has_no_later_stands(fixture_db_path, tmp_pat
     snaps = {s.round_no: s for s in snapshots_for(con, "100", "haven")}
     assert snaps[1].later == [] and len(snaps[1].opening) == 5
     assert len(snaps[3].later) > 0
+
+
+def test_contact_xy_is_team_player_position(fixture_db):
+    snaps = {s.round_no: s for s in snapshots_for(fixture_db, "100", "haven")}
+    assert snaps[1].contact_xy == (-4000.0, 3000.0)  # 101 is hit at t=6, before it moves
+    assert snaps[3].contact_xy == (-3500.0, -1000.0)  # 102 is hit at t=2
+    # the subject team's own player is the actor when it dealt the damage
+    bravo = {s.round_no: s for s in snapshots_for(fixture_db, "200", "haven", "defender")}
+    assert bravo[2].contact_xy == (2000.0, -3000.0)  # 201 is hit by 101 at t=10
+
+
+def test_contact_xy_none_without_contact(fixture_db_path, tmp_path):
+    db = tmp_path / "nocontact.duckdb"
+    shutil.copy(fixture_db_path, db)
+    con = duckdb.connect(str(db))
+    con.execute("DELETE FROM contacts WHERE game_id = 'g1' AND round_no = 1")
+    snaps = {s.round_no: s for s in snapshots_for(con, "100", "haven")}
+    assert snaps[1].contact_xy is None and not snaps[1].contact_between

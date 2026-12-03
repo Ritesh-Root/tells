@@ -23,6 +23,8 @@ class RoundSnapshots:
     contact_between: bool
     opening: list[PlayerPos]
     later: list[PlayerPos]
+    # where the subject team's player stood, at the first contact after the opening (None: no such contact or no samples)
+    contact_xy: tuple[float, float] | None = None
 
 
 def position_at(samples: np.ndarray, t: float) -> tuple[float, float]:
@@ -85,23 +87,30 @@ def snapshots_for(con: duckdb.DuckDBPyConnection, team_id: str, map_name: str, s
         [*args, team_id],
     ).fetchall():
         life[gid, rn][pid].append((t, alive))
-    contacts: dict[tuple, list[float]] = defaultdict(list)
-    for gid, rn, t in con.execute(
-        f"{sel} SELECT c.game_id, c.round_no, c.t FROM contacts c JOIN sel USING (game_id, round_no) WHERE c.t <= ?",
+    contacts: dict[tuple, list[tuple[float, str, str]]] = defaultdict(list)
+    for gid, rn, t, actor, target in con.execute(
+        f"{sel} SELECT c.game_id, c.round_no, c.t, c.actor_id, c.target_id FROM contacts c "
+        "JOIN sel USING (game_id, round_no) WHERE c.t <= ? ORDER BY 1, 2, 3, 4, 5",
         [*args, LATER_T],
     ).fetchall():
-        contacts[gid, rn].append(t)
+        contacts[gid, rn].append((t, actor, target))
 
     out = []
     for gid, rn, first_contact, end_t in rounds:
         key = (gid, rn)
         opening_t = opening_time(first_contact)
         arrays = {pid: np.array(rows, dtype=float) for pid, rows in samples[key].items()}
+        first = next(((t, a, b) for t, a, b in contacts[key] if opening_t < t), None)
+        contact_xy = None
+        if first:
+            t, actor, target = first
+            mine = target if target in arrays else actor  # contacts are between the two teams
+            contact_xy = position_at(arrays[mine], t) if mine in arrays else None
 
         out.append(RoundSnapshots(
             gid, rn, team_id, opening_t, LATER_T, early_contact(first_contact),
-            any(opening_t < t for t in contacts[key]), _stand(arrays, life[key], opening_t),
+            first is not None, _stand(arrays, life[key], opening_t),
             # a round over before LATER_T has no stand there, only clamped end-of-round positions (NaN end: keep)
-            [] if end_t < LATER_T else _stand(arrays, life[key], LATER_T),
+            [] if end_t < LATER_T else _stand(arrays, life[key], LATER_T), contact_xy,
         ))
     return out
