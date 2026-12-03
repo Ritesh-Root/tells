@@ -38,11 +38,13 @@ async function render(f: Formation, props: Partial<Parameters<typeof FormationCa
 test("the share says of what, and the line under it says what other matches could show", async () => {
   const host = await render(formation());
   expect(host.querySelector(".share")?.textContent).toBe("30%");
-  expect(host.querySelector(".of")?.textContent).toBe("of their defense rounds");
+  expect(host.querySelector(".of")?.textContent).toBe("of rounds without early contact");
   expect(host.querySelector(".whisker")).not.toBeNull();
   expect(host.querySelector(".interval")?.textContent).toBe(
     "3 of 36 rounds · could be 10–50% in other matches",
   );
+  // the technical wording lives in the list's "How these numbers are counted"
+  expect(host.querySelector(".interval")?.hasAttribute("title")).toBe(false);
   expect(host.textContent).not.toContain("likely");
   expect(host.textContent).not.toMatch(/\brange\b/i);
   expect(host.textContent).toContain("3/10 rounds · 2 series · 2 opponents");
@@ -65,7 +67,7 @@ test("one series: words instead of a percentage and whisker", async () => {
   expect(host.querySelector(".share")).toBeNull();
   expect(host.querySelector(".whisker")).toBeNull();
   expect(host.textContent).not.toContain("could be");
-  expect(host.textContent).not.toContain("their defense rounds");
+  expect(host.textContent).not.toContain("rounds without early contact");
   expect(host.textContent?.match(/seen 3 times vs Bravo, one match/g)).toHaveLength(1);
 });
 
@@ -193,8 +195,9 @@ test("variants are listed on every card, so selecting never changes a card's hei
   const items = [...host.querySelectorAll(".variants > li")];
   expect(items).toHaveLength(2);
   expect(items[0].textContent).toContain("Variant 1");
-  expect(items[0].textContent).toContain("3 rounds");
-  expect(items[0].textContent).toContain("Won 2 of 3 · team 50% on defense here");
+  // variant rows say how many rounds and series, and never repeat the team rate
+  expect(items[0].querySelector(".meta")?.textContent).toBe("3 rounds · 2 series · Won 2 of 3");
+  expect(items[0].textContent).not.toContain("on defense here");
   expect(items[1].querySelector("button")?.getAttribute("aria-pressed")).toBe("true");
   await act(async () => items[0].querySelector<HTMLButtonElement>("button")?.click());
   expect(onSelect).toHaveBeenCalledWith("2 A · 1 B · 2 C#1");
@@ -228,4 +231,15 @@ test("selecting the card again selects the formation, clearing the variant", asy
   });
   await act(async () => host.querySelector<HTMLButtonElement>(".card-pick")?.click());
   expect(onSelect).toHaveBeenCalledWith(null);
+});
+
+test("pressing the part that set the filter clears it and leaves the selection alone", async () => {
+  const onFilter = vi.fn();
+  const onSelect = vi.fn();
+  const id = "2 A · 1 B · 2 C|no plant ×1";
+  const host = await render(formation({ how_lost: lost }), { filterId: id, onFilter, onSelect });
+  const buttons = [...host.querySelectorAll<HTMLButtonElement>(".how-lost button")];
+  await act(async () => buttons[2].click());
+  expect(onFilter).toHaveBeenCalledExactlyOnceWith(null);
+  expect(onSelect).not.toHaveBeenCalled();
 });

@@ -77,7 +77,10 @@ export type Variant = Group & { setup_id: string; stability: number | null };
 export type Reaction = {
   player_id: string;
   name: string;
+  /** The agent the player had in most of the finding's moved rounds. */
   agent: string;
+  /** True when the player also had another agent in some moved round. */
+  agent_mostly: boolean;
   from: string;
   to: string;
   side: string;

@@ -45,7 +45,7 @@ test("shows the economy word or a dash", async () => {
 
 const filter = (label: string, keys: string[]) => ({ id: `x|${label}`, label, keys });
 
-async function renderBar(f: ReturnType<typeof filter>, onClear = () => {}) {
+async function renderBar(f: ReturnType<typeof filter> | null, onClear = () => {}) {
   const host = document.body.appendChild(document.createElement("div"));
   await act(async () =>
     createRoot(host).render(
@@ -57,6 +57,20 @@ async function renderBar(f: ReturnType<typeof filter>, onClear = () => {}) {
   );
   return host;
 }
+
+test("without a filter the bar stays and says what to pick", async () => {
+  const host = await renderBar(null);
+  const bar = host.querySelector(".filter-bar");
+  expect(bar?.textContent).toBe('Pick a "planted" or reaction line to filter the rounds.');
+  expect(bar?.querySelector('[role="status"]')).not.toBeNull();
+  expect(bar?.querySelector("button")).toBeNull();
+});
+
+test("a filter that matches no round says so in the table", async () => {
+  const host = await renderBar(filter("elsewhere", ["x:7"]));
+  expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
+  expect(host.querySelector("tbody")?.textContent).toBe("No rounds of this formation match.");
+});
 
 test("a filter lists only its rounds", async () => {
   const host = await render({ filter: filter("no plant ×2", ["g:2", "g:3"]) });

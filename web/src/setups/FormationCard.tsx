@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { Baseline, Formation, Group, HowLost } from "../api";
-import { roundKey } from "../evidence/EvidenceList";
+import { focusTable, roundKey } from "../evidence/EvidenceList";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 export const agentName = (agent: string) => agent.charAt(0).toUpperCase() + agent.slice(1);
@@ -41,12 +41,12 @@ function Whisker({
   );
 }
 
-/** "Won k of n · team p% on defense here", or "k of d decided" when a round has no recorded winner. */
-function winLine(g: Group, baseline: Baseline): string {
+/** "Won k of n", or "k of d decided" when a round has no recorded winner; the formation's adds the team's rate. */
+function winLine(g: Group, baseline?: Baseline): string {
   const decided = g.members.filter((m) => m.won !== null).length;
   const won =
     decided < g.members.length ? `Won ${g.wins} of ${decided} decided` : `Won ${g.wins} of ${g.rounds}`;
-  return baseline.rate === null ? won : `${won} · team ${pct(baseline.rate)} on defense here`;
+  return !baseline || baseline.rate === null ? won : `${won} · team ${pct(baseline.rate)} on defense here`;
 }
 
 type LostProps = {
@@ -55,7 +55,8 @@ type LostProps = {
   scope: string;
   /** The id of the filter now set, if any: its button shows pressed. */
   filterId: string | null;
-  onFilter: (filter: RoundFilter) => void;
+  /** null clears it: the part that set the filter was pressed again. */
+  onFilter: (filter: RoundFilter | null) => void;
 };
 
 /** "Lost 5" over one line per part (planted C ×3 · median 52 s · alive at plant ...): each part filters the rounds table. */
@@ -83,13 +84,17 @@ function HowLostLine({ lost, scope, filterId, onFilter }: LostProps) {
                 className="part"
                 aria-pressed={id === filterId}
                 title={`Show ${part.rounds.length === 1 ? "this round" : `these ${part.rounds.length} rounds`}`}
-                onClick={() =>
-                  onFilter({
-                    id,
-                    label: part.label,
-                    keys: part.rounds.map(([game_id, round_no]) => roundKey({ game_id, round_no })),
-                  })
-                }
+                onClick={() => {
+                  if (id === filterId) {
+                    onFilter(null);
+                    focusTable();
+                  } else
+                    onFilter({
+                      id,
+                      label: part.label,
+                      keys: part.rounds.map(([game_id, round_no]) => roundKey({ game_id, round_no })),
+                    });
+                }}
               >
                 {part.label}
               </button>
@@ -117,7 +122,7 @@ type Props = {
   onSelect: (variantId: string | null) => void;
   /** The id of the rounds filter now set, if any. */
   filterId: string | null;
-  onFilter: (filter: RoundFilter) => void;
+  onFilter: (filter: RoundFilter | null) => void;
 };
 
 export function FormationCard({
@@ -148,9 +153,9 @@ export function FormationCard({
           <>
             <span className="share-row">
               <span className="share">{pct(f.share)}</span>
-              <span className="of">of their defense rounds</span>
+              <span className="of">of rounds without early contact</span>
               <Whisker share={f.share} interval={f.interval} axisMax={axisMax} />
-              <span className="interval" title="95% interval, resampling whole series">
+              <span className="interval">
                 {`${f.rounds} of ${eligible} rounds · could be ${Math.round(lo * 100)}–${pct(hi)} in other matches`}
               </span>
             </span>
@@ -168,7 +173,7 @@ export function FormationCard({
         scope={f.formation}
         filterId={filterId}
         onFilter={(filter) => {
-          onSelect(null);
+          if (filter) onSelect(null);
           onFilter(filter);
         }}
       />
@@ -200,7 +205,7 @@ export function FormationCard({
                     Variant {v.setup_id.slice(v.setup_id.lastIndexOf("#") + 1)}
                   </span>
                   <span className="meta">
-                    {v.rounds} rounds · {winLine(v, baseline)}
+                    {v.rounds} rounds · {v.series} series · {winLine(v)}
                   </span>
                 </button>
                 {v.how_lost.lost > 0 && (
@@ -209,7 +214,7 @@ export function FormationCard({
                     scope={v.setup_id}
                     filterId={filterId}
                     onFilter={(filter) => {
-                      onSelect(v.setup_id);
+                      if (filter) onSelect(v.setup_id);
                       onFilter(filter);
                     }}
                   />

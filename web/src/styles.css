@@ -325,6 +325,20 @@ th,
   min-width: 0;
 }
 
+/* One column below 760px: the workspace's parts join the layout so the filter bar can sit first, pinned to the
+   top of the screen above the cards, where a how-it-lost click shows it. */
+@media (max-width: 759px) {
+  .workspace {
+    display: contents;
+  }
+
+  .workspace > .filter-bar {
+    order: -1;
+    position: sticky;
+    top: 0;
+  }
+}
+
 /* From 760px the page is a fixed shell: the cards list and the maps column scroll on their own, so
    choosing a card never scrolls the page and the maps stay in view. */
 @media (min-width: 760px) {
@@ -348,16 +362,8 @@ th,
     margin-inline: -4px;
   }
 
-  /* A card that collapses above the one you pick would push it down. Scroll anchoring holds the
-     picked card still, but only when it is the anchor: everything else in the column is out, the
-     list item holding the focused card is in. */
-  .overview > :not(.cards),
-  .cards > li:not(:focus-within) {
-    overflow-anchor: none;
-  }
-
-  /* The filter bar appears at the top of this column: the content moves down for it, and the
-     scroll position stays put rather than being corrected for the shift. */
+  /* The rounds table below the maps grows and shrinks with the filter: the scroll position stays
+     put rather than being corrected for it. */
   .workspace {
     overflow-anchor: none;
   }
@@ -398,9 +404,7 @@ th,
     grid-row: 2;
     overflow-y: auto;
     padding-block: 20px;
-  }
-
-  .evidence {
+    /* room for the focus rings of what sits at the columns' edges (findings, disclosures, the table) */
     padding-inline: 4px;
     margin-inline: -4px;
   }
@@ -460,7 +464,7 @@ select option {
   color: var(--text);
 }
 
-/* Formation cards: a chamfered frame holding the pick button, the how-it-lost line and, when selected, the variants.
+/* Formation cards: a chamfered frame holding the pick button, the how-it-lost line and the variants.
    The frame is not a button, because the lines inside are buttons too. */
 .cards {
   display: grid;
@@ -671,7 +675,7 @@ select option {
   text-transform: uppercase;
 }
 
-/* Variants: a nested list inside the selected card, one rule above it */
+/* Variants: a list under every card that has any, one rule above it; selecting only changes colour and bar, never height */
 .variants-head {
   padding-block: 8px 0;
   border-top: 1px solid var(--line);
@@ -970,24 +974,43 @@ select option {
   top: 0;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
   margin: 0;
-  padding: 10px 12px;
+  /* one fixed height, idle or set, so a filter never moves what is below or beside the bar */
+  flex: none;
+  height: 60px;
+  padding: 0 12px;
   background: var(--surface-2);
   box-shadow: inset 3px 0 0 var(--accent);
   border-bottom: 1px solid var(--line);
 }
 
+/* at most two lines: the full label is in the title */
 .filter-text {
-  flex: 1 1 24ch;
+  flex: 1 1 auto;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-size: 14px;
+  line-height: 1.35;
   color: var(--text);
 }
 
+/* before any filter: the same strip, so setting one moves nothing; no accent bar, dim text */
+.filter-bar[data-idle] {
+  box-shadow: none;
+}
+
+.filter-bar[data-idle] .filter-text {
+  color: var(--text-dim);
+}
+
 .clear {
+  flex: none;
   min-height: 30px;
   padding: 3px 9px;
   border: 0;

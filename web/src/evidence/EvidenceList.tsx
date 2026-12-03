@@ -12,35 +12,51 @@ type Props = {
   onReplay: (round: RoundRef) => void;
 };
 
+/** Moves focus to the rounds table after a filter is cleared, so it is not lost; never scrolls anything. */
+export const focusTable = () =>
+  document.querySelector<HTMLElement>(".table-wrap")?.focus({ preventScroll: true });
+
 type BarProps = {
-  group: Pick<Group, "members">;
-  filter: RoundFilter;
+  group: Pick<Group, "members"> | null;
+  filter: RoundFilter | null;
   onClear: () => void;
 };
 
 /**
- * What the rounds filter shows and the way out. It sits at the top of the workspace column, pinned
- * there, so it stays in view however far that column is scrolled.
+ * What the rounds filter shows and the way out. It is always there (with no filter it says what to pick), so
+ * setting one moves nothing. It sits at the top of the workspace column, pinned there, so it stays in view.
  */
 export function FilterBar({ group, filter, onClear }: BarProps) {
-  const shown = group.members.filter((m) => filter.keys.includes(roundKey(m))).length;
+  if (!filter)
+    return (
+      <div className="filter-bar" data-idle>
+        <span className="filter-text" role="status">
+          Pick a "planted" or reaction line to filter the rounds.
+        </span>
+      </div>
+    );
+  const members = group?.members ?? [];
+  const shown = members.filter((m) => filter.keys.includes(roundKey(m))).length;
   // pooled reaction keys can name rounds of other formations; say so rather than imply a short list is the whole set
   const elsewhere = filter.keys.length - shown;
+  const text = `Showing ${shown} of ${members.length} rounds · ${filter.label}${elsewhere > 0 ? ` · ${elsewhere} more in other formations` : ""}`;
   return (
-    <p className="filter-bar">
-      <span className="filter-text">{`Showing ${shown} of ${group.members.length} rounds · ${filter.label}${elsewhere > 0 ? ` · ${elsewhere} more in other formations` : ""}`}</span>
+    <div className="filter-bar">
+      <span className="filter-text" role="status" title={text}>
+        {text}
+      </span>
       <button
         type="button"
         className="clear chamfer-sm"
         onClick={() => {
           onClear();
-          // the button leaves with the bar; the table is the stable place to land
-          document.querySelector<HTMLElement>(".table-wrap")?.focus();
+          // the button turns into the idle bar; the table is the stable place to land
+          focusTable();
         }}
       >
         Clear filter
       </button>
-    </p>
+    </div>
   );
 }
 
@@ -70,6 +86,11 @@ export function EvidenceList({ group, filter, selectedRound, labelledBy, onRepla
               </tr>
             </thead>
             <tbody>
+              {filter && rows.length === 0 && (
+                <tr>
+                  <td colSpan={6}>No rounds of this formation match.</td>
+                </tr>
+              )}
               {rows.map((m) => {
                 const key = roundKey(m);
                 return (

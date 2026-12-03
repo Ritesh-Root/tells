@@ -15,7 +15,7 @@ import band from "./assets/header-band.svg";
 import slash from "./assets/slash.svg";
 import { EvidenceList, FilterBar, roundKey } from "./evidence/EvidenceList";
 import { dotColor, MapCanvas, setupColors } from "./map/MapCanvas";
-import { Replay } from "./replay/Replay";
+import { Replay, replayColors } from "./replay/Replay";
 import { agentName, type RoundFilter } from "./setups/FormationCard";
 import { Empty, FormationList } from "./setups/FormationList";
 import { Reactions } from "./setups/Reactions";
@@ -138,6 +138,29 @@ export function App() {
     [src],
   );
 
+  // under a replay the legend is that round's scouted-team players (a substitute plays another agent); else the drawn lineup
+  const legend =
+    member && replay.data && team
+      ? (() => {
+          const rc = replayColors(colors, replay.data, team);
+          return replay.data.players
+            .filter((p) => p.team_id === team && p.samples.length > 0)
+            .map((p) => ({
+              id: p.player_id,
+              name: p.name,
+              agent: p.agent,
+              operator: false,
+              color: dotColor(rc, p.player_id),
+            }));
+        })()
+      : (src?.opening.map((p) => ({
+          id: p.player_id,
+          name: p.name,
+          agent: p.agent,
+          operator: p.has_operator,
+          color: dotColor(colors, p.player_id),
+        })) ?? []);
+
   const openingT = medoid.data?.opening_t;
   const openingTitle = openingT != null && openingT >= 0 ? `Opening · t=${openingT.toFixed(1)}s` : "Opening";
   const laterTitle = `Later · ${medoid.data?.later_t ?? 25} s`;
@@ -163,6 +186,12 @@ export function App() {
   const choose = (next: Selection) => {
     setSel(next);
     onFilter(null);
+  };
+  // a reaction's rounds are pooled over formations: it drops the selected variant, so the filter's
+  // "more in other formations" only ever counts other formations (as a how-it-lost part on a card does)
+  const onReactionFilter = (f: RoundFilter | null) => {
+    if (f && variant) setSel({ ...here, variant: null, round });
+    onFilter(f);
   };
   const onReplay = (r: RoundRef) => setSel({ ...here, round: roundKey(r) });
   const closeReplay = () => {
@@ -288,10 +317,10 @@ export function App() {
           )}
         </section>
 
-        {/* one scrolling column from 760px, so the maps stay in view while the cards list scrolls; the two sections are flat grid items again from 1680px */}
+        {/* one scrolling column from 760px, so the maps stay in view while the cards list scrolls; from 1680px the two sections sit in grid columns under the filter bar */}
         <div className="workspace">
-          {src && roundFilter && (
-            <FilterBar group={src} filter={roundFilter} onClear={() => onFilter(null)} />
+          {list.length > 0 && (
+            <FilterBar group={src ?? null} filter={roundFilter} onClear={() => onFilter(null)} />
           )}
           <section className="stage">
             <Tab>{member ? "Replay" : "Positions"}</Tab>
@@ -356,16 +385,13 @@ export function App() {
             {src && (
               <>
                 <ul className="legend" aria-label="Players">
-                  {src.opening.map((p) => (
-                    <li key={p.player_id}>
-                      <span
-                        className="swatch"
-                        style={{ background: `var(${dotColor(colors, p.player_id)})` }}
-                      />
+                  {legend.map((p) => (
+                    <li key={p.id}>
+                      <span className="swatch" style={{ background: `var(${p.color})` }} />
                       <span className="legend-name">{p.name}</span>
                       <span className="meta">
                         {agentName(p.agent)}
-                        {p.has_operator && ", Operator"}
+                        {p.operator && ", Operator"}
                       </span>
                     </li>
                   ))}
@@ -388,7 +414,7 @@ export function App() {
                 <Reactions
                   reactions={formation.reactions}
                   filterId={roundFilter?.id ?? null}
-                  onFilter={onFilter}
+                  onFilter={onReactionFilter}
                 />
               </>
             )}

@@ -16,6 +16,7 @@ const reaction = (over: Partial<Reaction> = {}): Reaction => ({
   player_id: "p1",
   name: "Alpha",
   agent: "jett",
+  agent_mostly: false,
   from: "A Long",
   to: "A Site",
   side: "A",
@@ -41,10 +42,17 @@ async function render(reactions: Reaction[], onFilter = vi.fn()) {
 
 test("renders the reaction sentence with counts", async () => {
   const { host } = await render([reaction()]);
-  expect(host.textContent).toContain("Pooled over all formations of this team on this map.");
+  expect(host.textContent).toContain(
+    "Counted over every round of this team on this map; listed for players whose opening spot occurs in this formation.",
+  );
   expect(host.querySelector("button")?.textContent).toBe(
     "On A-side contact before 25 s, Alpha (Jett, A Long) moves to A Site: 4 of 5 rounds, 3 series. Without contact: 1 of 9.",
   );
+});
+
+test("a mixed agent shows as mostly", async () => {
+  const { host } = await render([reaction({ agent_mostly: true })]);
+  expect(host.querySelector("button")?.textContent).toContain("Alpha (mostly Jett, A Long)");
 });
 
 test("each finding filters the rounds", async () => {
@@ -70,10 +78,24 @@ test("the finding that set the filter is aria-pressed", async () => {
   expect(on.querySelector("button")?.getAttribute("aria-pressed")).toBe("true");
 });
 
+test("pressing the finding that set the filter clears it", async () => {
+  const { host, onFilter } = await render([reaction()]);
+  await act(async () => host.querySelector("button")?.click());
+  const { id } = onFilter.mock.calls[0][0];
+  const again = vi.fn();
+  document.body.innerHTML = "";
+  const on = document.body.appendChild(document.createElement("div"));
+  await act(async () =>
+    createRoot(on).render(<Reactions reactions={[reaction()]} onFilter={again} filterId={id} />),
+  );
+  await act(async () => on.querySelector("button")?.click());
+  expect(again).toHaveBeenCalledExactlyOnceWith(null);
+});
+
 test("shows the floors line when there are no findings", async () => {
   const { host } = await render([]);
   expect(host.textContent).toContain(
-    "No reaction passes the floors (3 rounds, 2 series, above the no-contact rate).",
+    "No reaction passes the floors (3 rounds from 2 series, a base of 3 rounds without contact, and a clear gap from it).",
   );
   expect(host.querySelector("button")).toBeNull();
 });

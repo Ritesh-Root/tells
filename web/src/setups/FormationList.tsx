@@ -12,7 +12,7 @@ type Props = {
   onSelect: (formation: string, variant: string | null) => void;
   /** The id of the rounds filter now set, if any. */
   filterId: string | null;
-  onFilter: (filter: RoundFilter) => void;
+  onFilter: (filter: RoundFilter | null) => void;
 };
 
 /** An empty or no-result panel: the reason over the line-art backdrop, details beneath. */
@@ -69,9 +69,7 @@ export function FormationList({ data, formation, variant, onSelect, filterId, on
     <>
       {headline}
       <p className="meta">
-        How often each opening was set up, out of {data.eligible_rounds} rounds without early contact. Likely
-        values are 95% intervals from resampling whole series; bars run from 0 to {Math.round(axisMax * 100)}
-        %.
+        How often each opening was set up, out of {data.eligible_rounds} rounds without early contact.
       </p>
       <ol className="cards">
         {data.formations.map((f, i) => (
@@ -92,6 +90,14 @@ export function FormationList({ data, formation, variant, onSelect, filterId, on
           </li>
         ))}
       </ol>
+      <details className="others">
+        <summary>How these numbers are counted</summary>
+        <p className="meta">
+          Each share is a formation's rounds over the {data.eligible_rounds} rounds without early contact.
+          "Could be" ranges are 95% intervals from resampling whole series; bars run from 0 to{" "}
+          {Math.round(axisMax * 100)}%.
+        </p>
+      </details>
       <Others list={data.other_formations} />
     </>
   );

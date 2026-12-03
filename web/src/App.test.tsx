@@ -201,7 +201,10 @@ test("the API's reason is the empty-state title, and no Other formations without
 test("Other formations also follow the cards", async () => {
   api.setups = response({ formations: two, other_formations: [{ formation: "5 Mid", rounds: 2 }] });
   const { host, unmount } = await mount("/?team=t1&map=haven");
-  expect(host.querySelector("details summary")?.textContent).toBe("Other formations (2 rounds)");
+  const summaries = [...host.querySelectorAll("details summary")].map((el) => el.textContent);
+  expect(summaries).toEqual(["How these numbers are counted", "Other formations (2 rounds)"]);
+  // the technical caption is behind the disclosure, not in the list's own text
+  expect(host.querySelector("p.meta")?.textContent).not.toContain("resampling");
   await unmount();
 });
 
@@ -233,7 +236,10 @@ test("a filter shows a bar at the top of the workspace column and marks the butt
   api.setups = response({ formations: [formation({ formation: F, rounds: 3, how_lost: lostRounds })] });
   const { host, unmount } = await mount("/?team=t1&map=haven");
   const part = () => host.querySelector<HTMLButtonElement>(".how-lost button");
-  expect(host.querySelector(".filter-bar")).toBeNull();
+  // the bar is there before any filter, so setting one moves nothing
+  expect(host.querySelector(".filter-bar")?.textContent).toBe(
+    'Pick a "planted" or reaction line to filter the rounds.',
+  );
   expect(part()?.getAttribute("aria-pressed")).toBe("false");
   await act(async () => part()?.click());
   const bar = host.querySelector(".filter-bar");
@@ -243,7 +249,7 @@ test("a filter shows a bar at the top of the workspace column and marks the butt
   expect(part()?.getAttribute("aria-pressed")).toBe("true");
   const clear = [...(bar?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Clear filter");
   await act(async () => clear?.click());
-  expect(host.querySelector(".filter-bar")).toBeNull();
+  expect(host.querySelector(".filter-bar")?.textContent).toContain("Pick a");
   expect(part()?.getAttribute("aria-pressed")).toBe("false");
   expect(document.activeElement).toBe(host.querySelector(".table-wrap"));
   await unmount();
@@ -256,5 +262,111 @@ test("the replay heading carries the round's formation", async () => {
   expect(host.querySelector(".replay-title")?.textContent).toBe(
     `Round 2 vs Bravo · 2026-09-02 · Lost · ${F}`,
   );
+  await unmount();
+});
+
+test("pressing the pressed how-it-lost part again clears the filter and moves focus to the table", async () => {
+  api.setups = response({ formations: [formation({ formation: F, rounds: 3, how_lost: lostRounds })] });
+  const { host, unmount } = await mount("/?team=t1&map=haven");
+  const part = () => host.querySelector<HTMLButtonElement>(".how-lost button");
+  await act(async () => part()?.click());
+  expect(host.querySelectorAll(".evidence tbody tr")).toHaveLength(1);
+  await act(async () => part()?.click());
+  expect(host.querySelectorAll(".evidence tbody tr")).toHaveLength(3);
+  expect(part()?.getAttribute("aria-pressed")).toBe("false");
+  expect(document.activeElement).toBe(host.querySelector(".table-wrap"));
+  await unmount();
+});
+
+test("a reaction click drops the selected variant, so the filter only counts other formations", async () => {
+  const reaction = {
+    player_id: "a",
+    name: "Alpha",
+    agent: "omen",
+    agent_mostly: false,
+    from: "Mid",
+    to: "A",
+    side: "A",
+    moved: 3,
+    rounds: 3,
+    series: 2,
+    base_moved: 0,
+    base_rounds: 4,
+    round_keys: [
+      ["g", 2],
+      ["x", 9],
+    ] as [string, number][],
+  };
+  const f = formation({
+    formation: F,
+    reactions: [reaction],
+    variants: [variant({ setup_id: `${F}#1` })],
+  });
+  api.setups = response({ formations: [f] });
+  const { host, unmount } = await mount(`/?team=t1&map=haven&variant=${encodeURIComponent(`${F}#1`)}`);
+  expect(new URLSearchParams(window.location.search).get("variant")).toBe(`${F}#1`);
+  await act(async () => host.querySelector<HTMLButtonElement>(".finding")?.click());
+  expect(new URLSearchParams(window.location.search).has("variant")).toBe(false);
+  expect(host.querySelector(".filter-bar")?.textContent).toContain(
+    "Showing 1 of 3 rounds · Alpha to A after A-side contact · 1 more in other formations",
+  );
+  await unmount();
+});
+
+test("a filter matching no round of the formation leaves a table row saying so", async () => {
+  const reaction = {
+    player_id: "a",
+    name: "Alpha",
+    agent: "omen",
+    agent_mostly: false,
+    from: "Mid",
+    to: "A",
+    side: "A",
+    moved: 3,
+    rounds: 3,
+    series: 2,
+    base_moved: 0,
+    base_rounds: 4,
+    round_keys: [["x", 9]] as [string, number][],
+  };
+  api.setups = response({ formations: [formation({ formation: F, reactions: [reaction] })] });
+  const { host, unmount } = await mount("/?team=t1&map=haven");
+  await act(async () => host.querySelector<HTMLButtonElement>(".finding")?.click());
+  expect(host.querySelector(".evidence tbody")?.textContent).toBe("No rounds of this formation match.");
+  await unmount();
+});
+
+test("while a replay is open the legend lists that round's players with their own agents", async () => {
+  const lineup = ["a", "b", "c", "d", "e"].map((id) => stand(id, "omen"));
+  api.setups = response({ formations: [formation({ formation: F, opening: lineup })] });
+  const onTeam = (player_id: string, agent: string) => ({
+    player_id,
+    name: player_id,
+    team_id: "t1",
+    side: "defender" as const,
+    agent,
+    samples: [[0, 0, 0]] as [number, number, number][],
+    life: [] as [number, boolean][],
+  });
+  api.round = {
+    game_id: "g",
+    round_no: 2,
+    end_t: 60,
+    later_t: 25,
+    opening_t: 5,
+    players: [
+      ...["a", "b", "c", "d"].map((id) => onTeam(id, "omen")),
+      onTeam("sub", "jett"),
+      { ...onTeam("rival", "sage"), team_id: "t2" },
+    ],
+    events: [],
+  } as never;
+  const { host, unmount } = await mount("/?team=t1&map=haven&round=g%3A2");
+  const items = [...host.querySelectorAll(".legend li")].map((li) => li.textContent);
+  expect(items).toHaveLength(5);
+  expect(items.some((t) => t?.includes("sub") && t.includes("Jett"))).toBe(true);
+  expect(items.some((t) => t?.startsWith("e"))).toBe(false); // lineup player e did not play this round
+  expect(items.join()).not.toContain("rival");
+  expect(items.join()).not.toContain("Operator");
   await unmount();
 });
