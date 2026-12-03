@@ -326,6 +326,8 @@ export function App() {
           <Tab id="evidence-h">Rounds in this setup</Tab>
           {setup ? (
             <EvidenceList setup={setup} selectedRound={round} labelledBy="evidence-h" onReplay={onReplay} />
+          ) : team && map && !d && !setups.error ? (
+            <p className="meta">Loading setups…</p>
           ) : (
             <Empty
               title={

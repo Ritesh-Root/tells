@@ -76,7 +76,7 @@ Red as text only at ≥ 24px or ≥ 19px bold (4.42–5.29:1 on the surfaces). S
    - Timeline marks: kill ✕ in `--loss`, plant ◆ in bone, snapshot ticks in `--text-dim`.
    - The aim tick and dots follow the existing replay code.
 7. **Background:** the Codex `texture-grid.png`. It is a fixed, full-viewport layer with `mix-blend-mode: screen` at opacity 0.07 and `pointer-events: none`, and is hidden in print.
-8. **Empty and error states:** the Codex `empty-state.png` as a screen-blended layer at opacity 0.5 inside the empty panel. On top of it, the reason in Barlow Condensed 700 uppercase, with the counts beneath in Barlow.
+8. **Empty and error states:** the Codex `empty-state.png` as a screen-blended banner at opacity about 0.85 across the top of the empty panel, which is capped at 400 px wide. Beneath it, the reason in Barlow Condensed 700 uppercase, with the counts beneath that in Barlow.
 9. **Footer:** mono 11px `--text-faint`, with the notice verbatim: "Not endorsed by Riot Games. Match data provided by GRID."
 
 ## Motion

@@ -15,14 +15,18 @@ const NO_SETUPS = {
   setups: [],
 };
 // per-test responses; a never-settling promise means "still loading"
-const api = vi.hoisted(() => ({ setups: undefined as unknown, round: undefined as unknown }));
+const api = vi.hoisted(() => ({
+  setups: undefined as unknown,
+  round: undefined as unknown,
+  setupsPending: false,
+}));
 
 vi.mock("./api", () => ({
   getTeams: async () => [{ team_id: "t1", name: "Team One", games: 4 }],
   getMaps: async () => [{ map: "haven", games: 4, defense_rounds: 9 }],
   getMapFrame: () => new Promise(() => {}),
   getRound: () => (api.round === undefined ? new Promise(() => {}) : Promise.resolve(api.round)),
-  getSetups: async () => api.setups ?? NO_SETUPS,
+  getSetups: () => (api.setupsPending ? new Promise(() => {}) : Promise.resolve(api.setups ?? NO_SETUPS)),
 }));
 
 // jsdom has no layout: the canvases never get a size, so nothing is drawn
@@ -41,6 +45,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   api.setups = undefined;
   api.round = undefined;
+  api.setupsPending = false;
 });
 
 test("reason text replaces cards", async () => {
@@ -50,6 +55,18 @@ test("reason text replaces cards", async () => {
   await act(async () => root.render(<App />));
   expect(host.textContent).toContain("No recurring setup yet");
   expect(host.querySelector(".card")).toBeNull();
+  await act(async () => root.unmount());
+});
+
+test("the evidence column shows no illustration while setups load", async () => {
+  api.setupsPending = true;
+  window.history.replaceState(null, "", "/?team=t1&map=haven");
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(<App />));
+  const evidence = host.querySelector(".evidence");
+  expect(evidence?.textContent).toContain("Loading setups");
+  expect(evidence?.querySelector(".empty-art")).toBeNull();
   await act(async () => root.unmount());
 });
 

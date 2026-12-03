@@ -89,13 +89,16 @@ async function mountCanvas(paint: (pen: Pen) => void, tokens: Record<string, str
   for (const side of ["clientWidth", "clientHeight"])
     Object.defineProperty(proto, side, { configurable: true, get: () => 100 });
   const ctx = { save() {}, restore() {}, setTransform() {}, fillRect() {} };
+  const realGetContext = Object.getOwnPropertyDescriptor(proto, "getContext");
   Object.defineProperty(proto, "getContext", { configurable: true, value: () => ctx });
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   await act(async () => root.render(createElement(View, { paint })));
   return async () => {
     await act(async () => root.unmount());
-    for (const key of ["clientWidth", "clientHeight", "getContext"]) delete proto[key];
+    for (const key of ["clientWidth", "clientHeight"]) delete proto[key];
+    if (realGetContext) Object.defineProperty(proto, "getContext", realGetContext);
+    else delete proto.getContext;
     vi.unstubAllGlobals();
     host.remove();
   };
