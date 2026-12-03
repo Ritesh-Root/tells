@@ -27,3 +27,9 @@ STABILITY_MIN_JACCARD = 0.6
 STABILITY_MIN_USABLE = 0.5
 # Design spec 4.2: a variant needs rounds from at least 2 series; one series cannot be resampled.
 VARIANT_MIN_SERIES = 2
+# Design spec 4.7: rounds 1 and 13 are pistol rounds (first of each half).
+PISTOL_ROUNDS = (1, 13)
+# Design spec 4.7: team loadout value (credits) below ECO_MAX is "eco", below HALF_MAX "half", else "full".
+# Cache's non-pistol team loadouts have p10 9,750 and p30 20,500, so these cut near the 10th and 30th percentiles.
+ECO_MAX = 10_000
+HALF_MAX = 20_000
