@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=_positive_int, default=os.cpu_count() or 1, metavar="N", help="worker processes (default: all cores)")
     p.set_defaults(run=_ingest)
     p = sub.add_parser("serve", help="serve the local API (and the built front end) on 127.0.0.1")
-    p.add_argument("--port", type=_port, default=8765, help="port (default: 8765)")
+    p.add_argument("--port", type=_port, default=8799, help="port (default: 8799)")
     p.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
     p.set_defaults(run=_serve)
     args = parser.parse_args(argv)

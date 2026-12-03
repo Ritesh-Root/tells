@@ -1,5 +1,5 @@
 # Local API requests for PyCharm's HTTP Client. Start the server first: `uv run tells serve --no-browser`.
-@host = http://127.0.0.1:8765
+@host = http://127.0.0.1:8799
 @team_id = 52324
 @map = haven
 # Pick a member round from the setups response and paste its ids here.
