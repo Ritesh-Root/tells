@@ -22,7 +22,7 @@
 
 - Gate for every task: `uv run ruff check . && uv run pytest -q && npm --prefix web run check` passes, plus `scripts/check-no-data.sh --all`.
 - Licensed data (`../stl-hackathon-2026-grid-starter`, `.cache/*.duckdb`) never leaves the machine, is never committed, and is never printed in bulk.
-  - Screenshots and renders go only under `/private/tmp/claude-501/-Users-ritesh-code-tells/2a2fba0f-5dd8-498d-a03a-3b92eaa01ad0/scratchpad/`.
+  - Screenshots and renders go only under the session scratchpad, outside the repo.
   - Never send data or data screenshots to any external tool or service.
 - No new runtime or dev dependency.
 - No reference-project names, and no AI or Claude attribution, in code, comments, docs or commits. No `Co-Authored-By` lines.
