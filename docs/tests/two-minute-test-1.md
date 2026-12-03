@@ -121,3 +121,24 @@ Result: three of four criteria pass. The share wording still confuses at first g
 - Roster and date filters, since older rounds have other players (A, B). The date range is part 4.
 - Utility habits (A, C). Utility heatmaps are part 3.
 - A lost-only filter and a way to see the excluded early-contact rounds (B).
+
+## Proxy re-test 2 after the re-test fixes (2026-12-03)
+
+Same brief, roles, screens and team-maps as the re-test above, after Task 9 (plain share wording, sticky filter bar, variant and alive keys, formation in the replay). All three scrolled with a mouse wheel.
+
+| Criterion | A | B | C |
+|---|---|---|---|
+| Names a formation with its share | 1 A · 1 B · 2 C · 1 Mid, about 1 in 9 rounds | same, 11% | 1 A · 1 B · 3 Mid, 35% |
+| Gives a "how it lost" fact | 1 A · 2 B · 2 C plants came early (about 30 s) | win/loss only (1 A · 2 B · 2 C lost 5 of 6) | losses split between A and B plants |
+| Reports the layout jump | no | no | no |
+| Reports the share wording as confusing | "could be 4–18% in other matches took a moment to parse" | no | "could be 30–41%" and the "95% intervals from resampling whole series" caption are stats language |
+
+Change from the first re-test: nobody read the share as a win rate, and the filter bar made filter clicks visible. Still open:
+- The technical caption under the list ("95% intervals from resampling whole series").
+- `team 56% on defense here` repeated on every variant, which reads as the variant's own rate (A, B).
+- Every formation's first variant is called "Variant 1", which reads as one shared thing (A).
+- A player's agent differs between the map legend, Reactions and the replay, because each uses a different round (C).
+- The replay's controls sit below the fold at 1280×800 and 1920×1080 (B, C).
+- "Pooled over all formations" under a selected formation reads as being about that formation (B).
+
+Missing, as before: a "what to do" line (counters, M3), date and roster filters (part 4), and utility (part 3).
