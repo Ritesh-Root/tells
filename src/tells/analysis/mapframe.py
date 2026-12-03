@@ -53,6 +53,7 @@ class MapFrame:
     walkable: list[int]  # row-major 0/1, row 0 = min y
     sites: list[dict]  # [{"label", "x", "y"}]
     spawns: dict  # {"attacker": {"x", "y"}, "defender": {"x", "y"}}
+    site_letters_verified: bool  # letters checked against public map knowledge (callouts.json "verified")
 
 
 def _callouts(map_name: str) -> dict:
@@ -102,4 +103,5 @@ def build_mapframe(con: duckdb.DuckDBPyConnection, map_name: str) -> MapFrame:
         walkable=(grid >= OCC_MIN_COUNT).astype(int).ravel().tolist(),
         sites=sites,
         spawns=spawns,
+        site_letters_verified=bool(cfg.get("verified", False)),
     )

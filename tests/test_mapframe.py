@@ -1,7 +1,11 @@
+import json
+from importlib.resources import files
+
 import duckdb
 import numpy as np
 import pytest
 
+from tells.analysis import mapframe
 from tells.analysis.mapframe import (
     MapFrameError,
     build_mapframe,
@@ -81,3 +85,30 @@ def test_walkable_row_zero_is_min_y():
     g = occupancy(np.array([[150, -950]] * 3), (-1000, -1000, 1000, 1000), cell=200)  # low y, right of centre
     walkable = (g >= 3).astype(int).ravel().tolist()  # the frame's row-major layout
     assert walkable.index(1) == 0 * g.shape[1] + 5
+
+
+def _haven_db(tmp_path):
+    db = tmp_path / "t.duckdb"
+    ingest(write_dataset(tmp_path / "data"), db, workers=1)
+    con = duckdb.connect(str(db))
+    rows = [("g1", 1, "202", 30.0, mx + dx, my) for mx, my in ((-4000, 0), (0, 4000), (4000, 0)) for dx in (-50, 0, 50)]
+    con.executemany("INSERT INTO plants VALUES (?, ?, ?, ?, ?, ?)", rows)
+    return con
+
+
+def test_mapframe_carries_verified_flag(tmp_path, monkeypatch):
+    con = _haven_db(tmp_path)
+    monkeypatch.setattr(mapframe, "_callouts", lambda m: {"sites": 3, "flip": False, "verified": True})
+    assert build_mapframe(con, "haven").site_letters_verified is True
+    monkeypatch.setattr(mapframe, "_callouts", lambda m: {"sites": 3})  # no "verified" key: unverified
+    assert build_mapframe(con, "haven").site_letters_verified is False
+
+
+def test_callouts_cover_listed_maps():
+    cfg = json.loads((files("tells") / "data" / "callouts.json").read_text("utf-8"))
+    listed = {"split", "ascent", "pearl", "sunset", "bind", "icebox", "fracture", "corrode", "breeze", "abyss", "haven", "lotus"}
+    assert set(cfg) == listed
+    for name, entry in cfg.items():
+        assert set(entry) == {"sites", "flip", "verified"}, name
+        assert entry["sites"] == (3 if name in ("haven", "lotus") else 2), name
+        assert isinstance(entry["flip"], bool) and isinstance(entry["verified"], bool), name

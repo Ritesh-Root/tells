@@ -1,1 +1,14 @@
-{"haven": {"sites": 3, "flip": false}, "lotus": {"sites": 3, "flip": false}}
+{
+  "haven": {"sites": 3, "flip": false, "verified": true},
+  "lotus": {"sites": 3, "flip": false, "verified": true},
+  "split": {"sites": 2, "flip": false, "verified": true},
+  "ascent": {"sites": 2, "flip": false, "verified": true},
+  "pearl": {"sites": 2, "flip": false, "verified": true},
+  "sunset": {"sites": 2, "flip": false, "verified": true},
+  "bind": {"sites": 2, "flip": false, "verified": true},
+  "icebox": {"sites": 2, "flip": false, "verified": true},
+  "fracture": {"sites": 2, "flip": false, "verified": true},
+  "corrode": {"sites": 2, "flip": false, "verified": true},
+  "breeze": {"sites": 2, "flip": false, "verified": true},
+  "abyss": {"sites": 2, "flip": false, "verified": true}
+}

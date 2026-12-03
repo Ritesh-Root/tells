@@ -293,8 +293,10 @@ def create_app(db_path: Path, static_dir: Path | None = None, map_min_games: int
             {"map": m, "games": g, "defense_rounds": d}
             for m, g, d in rows(
                 "SELECT g.map, count(DISTINCT rt.game_id) AS n, count(*) FILTER (WHERE rt.side = 'defender')"
-                " FROM round_teams rt JOIN games g USING (game_id) WHERE rt.team_id = ? GROUP BY g.map ORDER BY n DESC, 1",
-                [team_id],
+                " FROM round_teams rt JOIN games g USING (game_id) WHERE rt.team_id = ?"
+                " AND g.map IN (SELECT map FROM games GROUP BY map HAVING count(*) >= ?)"  # games across the whole cache
+                " GROUP BY g.map ORDER BY n DESC, 1",
+                [team_id, app.state.map_min_games],
             )
         ]
 

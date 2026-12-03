@@ -11,9 +11,10 @@ from tells.cli import main
 from tests.fixtures.synth import PLAYERS
 
 
-def _client(db, static_dir=None) -> TestClient:
+def _client(db, static_dir=None, map_min_games=1) -> TestClient:
     # the server only answers loopback Host headers; TestClient's default is "testserver"
-    return TestClient(create_app(db, static_dir), base_url="http://127.0.0.1")
+    # map_min_games=1: the fixture map has one game, below the real 10-game floor
+    return TestClient(create_app(db, static_dir, map_min_games), base_url="http://127.0.0.1")
 
 
 @pytest.fixture(scope="module")
@@ -66,6 +67,12 @@ def test_maps(client):
     assert client.get("/api/maps", params={"team_id": "100"}).json() == [{"map": "haven", "games": 1, "defense_rounds": 2}]
     assert client.get("/api/maps", params={"team_id": "nope"}).json() == []
     assert client.get("/api/maps").status_code == 422
+
+
+def test_maps_endpoint_min_games(fixture_db_path, client):
+    with _client(fixture_db_path, map_min_games=10**6) as c:
+        assert c.get("/api/maps", params={"team_id": "100"}).json() == []
+    assert [m["map"] for m in client.get("/api/maps", params={"team_id": "100"}).json()] == ["haven"]
 
 
 def test_setups_too_few_rounds(client):
@@ -216,7 +223,7 @@ def test_setups_reactions_scoped_to_formation(reaction_client):
 
 def test_mapframe_shape(rich_client):
     f = rich_client.get("/api/mapframe/haven").json()
-    assert set(f) == {"map", "bounds", "cell", "rows", "cols", "walkable", "sites", "spawns"}
+    assert set(f) == {"map", "bounds", "cell", "rows", "cols", "walkable", "sites", "spawns", "site_letters_verified"}
     assert f["rows"] == f["cols"] == 60 and len(f["walkable"]) == 3600
     assert [s["label"] for s in f["sites"]] == ["A", "B", "C"]
     assert set(f["spawns"]) == {"attacker", "defender"}
