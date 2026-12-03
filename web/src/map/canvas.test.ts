@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import type { MapFrame } from "../api";
-import { clearTagY, fitBitmap, floorPath, type Pen, tokenReader, useCanvas } from "./canvas";
+import { clearTagY, edgePath, fitBitmap, floorPath, type Pen, tokenReader, useCanvas } from "./canvas";
 
 test("fitBitmap resizes the bitmap only when the css size or devicePixelRatio changed", () => {
   let writes = 0;
@@ -141,4 +141,42 @@ test("a spawn tag that would cover a site letter moves just clear of it, away fr
   expect(clearTagY(tag, [letter(95, 108)])).toBe(108 - 22.5);
   // away side blocked by another letter: the other side
   expect(clearTagY(tag, [letter(105, 92), letter(100, 130)])).toBe(92 - 22.5);
+});
+
+test("edgePath traces only the silhouette's outer edges, not the seams between walkable cells", () => {
+  const segments: number[][] = [];
+  let at: number[] = [];
+  vi.stubGlobal(
+    "Path2D",
+    class {
+      moveTo(x: number, y: number) {
+        at = [x, y];
+      }
+      lineTo(x: number, y: number) {
+        segments.push([...at, x, y]);
+      }
+    },
+  );
+  // two walkable cells side by side on the top row, the bottom row empty
+  const frame = {
+    bounds: { min: { x: 0, y: 0 }, max: { x: 200, y: 200 } },
+    cell: 100,
+    rows: 2,
+    cols: 2,
+    walkable: [1, 1, 0, 0],
+  } as MapFrame;
+  const tf = (x: number, y: number): [number, number] => [x, y];
+  const path = edgePath(frame, tf, 200, 200);
+  expect(edgePath(frame, tf, 200, 200)).toBe(path);
+  expect(segments.map((s) => s.join(",")).sort()).toEqual(
+    [
+      "0,0,100,0", // top of cell 0
+      "100,0,200,0", // top of cell 1
+      "0,100,100,100", // bottom of cell 0
+      "100,100,200,100", // bottom of cell 1
+      "0,0,0,100", // left of cell 0
+      "200,0,200,100", // right of cell 1
+    ].sort(),
+  );
+  vi.unstubAllGlobals();
 });

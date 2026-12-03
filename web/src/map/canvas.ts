@@ -4,7 +4,6 @@ import { worldToCanvas } from "./transform";
 
 const SITE_RADIUS = 2000; // world units, the analysis constant used to assign positions to sites
 const MARGIN = 14; // css px kept clear around the map
-const GRID = 1000; // world units between grid lines (10 m)
 
 /** What a paint callback draws with: a context already scaled to css px, the canvas size and its css tokens. */
 export type Pen = {
@@ -126,6 +125,35 @@ export function floorPath(frame: MapFrame, tf: Transform, width: number, height:
   return path;
 }
 
+const edges = new WeakMap<MapFrame, { size: string; path: Path2D }>();
+
+/** The silhouette's outline: each walkable cell side that borders a non-walkable cell or the grid edge. Cached like floorPath. */
+export function edgePath(frame: MapFrame, tf: Transform, width: number, height: number): Path2D {
+  const size = `${width}x${height}`;
+  const hit = edges.get(frame);
+  if (hit?.size === size) return hit.path;
+  const path = new Path2D();
+  const { min } = frame.bounds;
+  const open = (r: number, c: number) =>
+    r < 0 || c < 0 || r >= frame.rows || c >= frame.cols || !frame.walkable[r * frame.cols + c];
+  const at = (r: number, c: number) => tf(min.x + c * frame.cell, min.y + r * frame.cell);
+  const side = (a: [number, number], b: [number, number]) => {
+    path.moveTo(...a);
+    path.lineTo(...b);
+  };
+  for (let r = 0; r < frame.rows; r++) {
+    for (let c = 0; c < frame.cols; c++) {
+      if (open(r, c)) continue;
+      if (open(r - 1, c)) side(at(r, c), at(r, c + 1));
+      if (open(r + 1, c)) side(at(r + 1, c), at(r + 1, c + 1));
+      if (open(r, c - 1)) side(at(r, c), at(r + 1, c));
+      if (open(r, c + 1)) side(at(r, c + 1), at(r + 1, c + 1));
+    }
+  }
+  edges.set(frame, { size, path });
+  return path;
+}
+
 /** Reticle "+" ticks a few px inside the four corners of the canvas. */
 function drawTicks({ ctx, width, height, token }: Pen) {
   const inset = 11;
@@ -206,42 +234,18 @@ export function drawFloor(pen: Pen, frame: MapFrame) {
   const tf = worldToCanvas(frame, width, height, MARGIN);
   const scale = tf(1, 0)[0] - tf(0, 0)[0];
 
-  // a faint 10 m grid across the whole panel, anchored to the map so it reads as scale, not texture
-  const step = GRID * scale;
-  if (step >= 8) {
-    const [ox, oy] = tf(frame.bounds.min.x, frame.bounds.min.y);
-    ctx.strokeStyle = token("--line");
-    ctx.globalAlpha = 0.4;
-    ctx.beginPath();
-    for (let x = ox % step; x < width; x += step) {
-      ctx.moveTo(Math.round(x) + 0.5, 0);
-      ctx.lineTo(Math.round(x) + 0.5, height);
-    }
-    for (let y = oy % step; y < height; y += step) {
-      ctx.moveTo(0, Math.round(y) + 0.5);
-      ctx.lineTo(width, Math.round(y) + 0.5);
-    }
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-
   drawTicks(pen);
 
-  // a 1px outline around the silhouette: the floor nudged a pixel each way in the edge colour, then the floor on top
-  const floor = floorPath(frame, tf, width, height);
-  ctx.fillStyle = token("--map-edge");
-  for (const [dx, dy] of [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
-    ctx.translate(dx, dy);
-    ctx.fill(floor);
-    ctx.translate(-dx, -dy);
-  }
   ctx.fillStyle = token("--map-floor");
-  ctx.fill(floor);
+  ctx.fill(floorPath(frame, tf, width, height));
+  // the outline gives the floor its shape; one stroke() call, so overlapping square caps never double the alpha
+  ctx.strokeStyle = token("--text");
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "square";
+  ctx.stroke(edgePath(frame, tf, width, height));
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -256,7 +260,8 @@ export function drawFloor(pen: Pen, frame: MapFrame) {
   }
   ctx.setLineDash([]);
   ctx.fillStyle = token("--text");
-  ctx.globalAlpha = 0.75;
+  // faint, so the player dots and agent tags drawn later read on top
+  ctx.globalAlpha = 0.5;
   ctx.font = font(28, 800, "display");
   const letters: Box[] = [];
   for (const site of frame.sites) {

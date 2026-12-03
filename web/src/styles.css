@@ -69,6 +69,11 @@ img {
   outline-offset: 2px;
 }
 
+/* script-only focus targets (the replay heading) take focus for screen readers; there is nothing to operate, so no ring */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute;
   clip-path: inset(50%);
@@ -260,7 +265,7 @@ th,
   }
 }
 
-/* Columns: overview | map | evidence from 1440px; below that the rounds sit under the maps, then one column */
+/* Columns: overview | map | evidence from 1680px; below that the rounds sit under the maps, then one column */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -324,7 +329,7 @@ th,
   }
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 1680px) {
   body {
     height: 100dvh;
   }
@@ -551,9 +556,11 @@ select option {
 }
 
 /* Empty and no-result panels: the line drawing as a banner, the reason and counts beneath it */
+/* capped so the panel reads the same in the wide centre column as in the setups column */
 .empty {
   display: grid;
   align-content: start;
+  max-width: 400px;
   gap: 4px;
   padding: 0 18px 16px;
   background: var(--surface);
@@ -680,7 +687,10 @@ select option {
 }
 
 /* Rounds table */
+/* hugs the table, so in the wide centre column the Replay buttons stay next to the data */
 .table-frame {
+  width: fit-content;
+  max-width: 100%;
   background: var(--surface);
 }
 

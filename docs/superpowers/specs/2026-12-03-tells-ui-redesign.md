@@ -63,8 +63,8 @@ Red as text only at ≥ 24px or ≥ 19px bold (4.42–5.29:1 on the surfaces). S
 4. **Map panels:**
    - A chamfered frame with reticle "+" ticks at its four corners.
    - The view tag ("OPENING · T+6.4S", "LATER · 25 S") is a red tab.
-   - Floor cells in `--map-floor`, with a `--map-edge` outline where cheap.
-   - Site letters in Barlow Condensed 800, 28px, bone at 75%, inside dashed `--map-edge` circles.
+   - Floor cells in `--map-floor` (not lighter: the player palette and `--text-faint` are validated on it), with the silhouette outlined in a 1.5px bone stroke at 35% alpha.
+   - Site letters in Barlow Condensed 800, 28px, bone at 50%, inside dashed `--map-edge` circles, drawn under every dot and tag.
    - "ATK" / "DEF" in mono, inside small chamfered tags: ATK in `--atk`, DEF in `--def`. Both pass contrast on `--bg`.
    - Medoid dots carry a 2px `--bg` ring and a 2-letter agent tag. Ghost dots are smaller and faint.
    - Changing the selected setup runs one 180ms red sweep line across each map panel. It does not run under `prefers-reduced-motion: reduce`.
@@ -99,6 +99,6 @@ Raster files are PNG, each ≤ 120 KB.
 
 ## Unchanged
 
-- Layout breakpoints: ≥ 1440px three columns (setups | maps | rounds); 760–1439px two (setups | centre), with the rounds table under the map panels and legend in the centre column; < 760px one. Visual order always follows DOM and keyboard order. Map panels stay roughly square and sit side by side whenever each can be at least 300px wide.
+- Layout breakpoints: ≥ 1680px three columns (setups | maps | rounds); 760–1679px two (setups | centre), with the rounds table under the map panels and legend in the centre column; < 760px one. Visual order always follows DOM and keyboard order. Map panels stay roughly square and sit side by side whenever each can be at least 300px wide.
 - No horizontal page scroll at 320px.
 - Keyboard order, accessible names, URL state, copy and the replay label all stay as M1 built them.
