@@ -66,3 +66,21 @@ Most asked for first:
 - The API confirms the coverage problem. On FlyQuest Red / Haven defense, 6 setups hold 23 of 112 eligible rounds (21%), 89 rounds fall into "other", and 29 are early-contact.
 - At formation level (opening head-count per site, no position clustering), the same 112 rounds fall into 29 formations. The two largest hold 12 rounds each (11%), and formations with at least 5 rounds cover 67 rounds (60%). The team does vary, but the fine clustering hides most of what it does. "No default" is partly a fact about the team and partly the tool's coverage.
 - `CLUSTER_THRESHOLD` in `src/tells/analysis/params.py` was set to be revisited after this test.
+
+## M2 part 1 measurements (2026-12-03)
+
+Run with `TELLS_DB=.cache/tells.duckdb uv run python scripts/measure_setups.py` (read-only; aggregates only). Scope: 191 team-maps with at least 60 defense rounds, on maps with at least 10 games. `STABILITY_N` stayed at 200.
+
+| Measure | Result | Criterion |
+|---|---|---|
+| Share of eligible rounds inside listed formations | median 85.6% (p25 75.0%, p75 90.9%) | median at least 60%: pass |
+| M1 setups that survive as stable variants | 900 of 940 (95.7%) | reported only |
+| Team-maps with at least one reaction finding | 99.0% | reported only |
+| Cold `/api/setups` latency, 10 largest team-maps | p95 0.472 s (median 0.411 s, max 0.504 s) | p95 under 2 s: pass |
+
+How these were counted:
+
+- "M1 setups" are the average-linkage clusters of at least `MIN_SETUP_ROUNDS` rounds inside each listed formation at `CLUSTER_THRESHOLD`, before the series and stability filters. Survival is variants kept over those clusters, over the same 191 team-maps.
+- Latency is cold: a fresh `create_app` (empty setups and map-frame caches) per team-map, timed through `TestClient`. With 10 samples the p95 is interpolated between the two slowest.
+- The reaction share counts every one of the 191 team-maps in its denominator, including any with no listed formation.
+- Survival is high (95.7%): the 2-series rule and the Jaccard 0.6 rule remove few clusters at this threshold. The re-test, not this number, shows whether variants read as distinct setups.
