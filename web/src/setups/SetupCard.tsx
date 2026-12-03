@@ -16,10 +16,20 @@ function Whisker({
 }) {
   const x = (v: number) => 1 + (Math.min(v, axisMax) / axisMax) * 78;
   return (
-    <svg className="whisker" width="80" height="10" viewBox="0 0 80 10" aria-hidden="true">
+    // stretched to the card's width; strokes keep their pixel width (vector-effect in CSS)
+    <svg
+      className="whisker"
+      width="80"
+      height="10"
+      viewBox="0 0 80 10"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       <line x1="1" x2="79" y1="5" y2="5" className="whisker-axis" />
+      <line x1="1" x2="1" y1="2" y2="8" className="whisker-axis" />
+      <line x1="79" x2="79" y1="2" y2="8" className="whisker-axis" />
       <line x1={x(lo)} x2={x(hi)} y1="5" y2="5" className="whisker-range" />
-      <rect x={x(share) - 1} y="1" width="2" height="8" className="whisker-share" />
+      <line x1={x(share)} x2={x(share)} y1="0" y2="10" className="whisker-share" />
     </svg>
   );
 }
@@ -38,7 +48,7 @@ export function SetupCard({ setup, selected, axisMax, onSelect }: Props) {
   const colors = setupColors(setup);
   const decided = setup.members.filter((m) => m.won !== null).length;
   return (
-    <button type="button" className="card" aria-pressed={selected} onClick={onSelect}>
+    <button type="button" className="card chamfer" aria-pressed={selected} onClick={onSelect}>
       <span className="formation">{setup.formation}</span>
       {setup.series === 1 ? (
         // one series is one match: say so in words; a share would overstate it

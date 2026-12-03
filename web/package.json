@@ -9,6 +9,9 @@
     "check": "biome check . && tsc --noEmit && vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource/barlow": "5.3.0",
+    "@fontsource/barlow-condensed": "5.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

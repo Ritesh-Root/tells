@@ -1,25 +1,29 @@
 :root {
   color-scheme: dark;
-  --bg: #0d1117;
-  --surface: #151b23;
-  --surface-2: #1c2430;
-  --line: #2b3440;
-  --map-floor: #222b37;
-  --map-edge: #3a4553;
-  --text: #e6eaf0;
-  --text-dim: #a3adbb;
-  --text-faint: #8a94a2; /* raised from #808a98: 4.66:1 on --map-floor for the spawn labels */
-  --accent: #f2c14e;
-  --def: #4fc3b8;
-  --atk: #ff8a73;
-  --p1: #7aa2f7;
-  --p2: #e0af68;
-  --p3: #9ece6a;
-  --p4: #bb9af7;
-  --p5: #f7768e;
-  --win: #9ece6a;
-  --loss: #f7768e;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #0f1923;
+  --surface: #15212c;
+  --surface-2: #1b2935;
+  --line: rgba(236, 232, 225, 0.14);
+  --map-floor: #1f2e3b;
+  --map-edge: rgba(236, 232, 225, 0.2);
+  --text: #ece8e1;
+  --text-dim: #aeb6bd;
+  --text-faint: #8a96a0;
+  --accent: #ff4655;
+  --accent-press: #ed414f; /* spec had #d93a48: 3.93:1 under --on-accent text; this is the accent darkened to 4.62:1 */
+  --on-accent: #0f1923;
+  --atk: #ff4655;
+  --def: #3fd9c3;
+  --win: #3fd9c3;
+  --loss: #ff4655;
+  --p1: #28acdf;
+  --p2: #b16512;
+  --p3: #7db138;
+  --p4: #7d5ee0;
+  --p5: #d15d9a;
+  --font-body: "Barlow", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
 *,
@@ -32,14 +36,14 @@ html {
   background: var(--bg);
 }
 
+/* no background here: the texture layer sits between the page colour and the content */
 body {
   margin: 0;
   min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  background: var(--bg);
   color: var(--text);
-  font: 14px / 1.45 var(--font);
+  font: 15px / 1.45 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -54,6 +58,10 @@ figure,
 ol,
 ul {
   margin: 0;
+}
+
+img {
+  display: block;
 }
 
 :focus-visible {
@@ -74,33 +82,181 @@ ul {
 }
 
 .meta {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 
-.error {
-  color: var(--loss);
+/* Micro-labels: mono, uppercase, tracked */
+label,
+th,
+.interval,
+.scope,
+.footer,
+td.date,
+td.num {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Top bar: wordmark and the scope line every number below is read against */
+label,
+th,
+.scope {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* Chamfered shapes: top-right and bottom-left corners cut. `clip-path` would cut a border at the
+   corners, so the hairline is a 1px frame drawn on top by ::before (it follows the cuts too). */
+.chamfer,
+.chamfer-sm {
+  --cut: 10px;
+  --hair: 1px;
+  position: relative;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+}
+
+.chamfer-sm {
+  --cut: 6px;
+}
+
+.chamfer::before,
+.chamfer-sm::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--frame, var(--line));
+  /* outer outline, then the same shape inset by --hair; evenodd keeps only the ring between them */
+  clip-path: polygon(
+    evenodd,
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 0,
+    var(--hair) var(--hair),
+    calc(100% - var(--cut) - var(--hair) * 0.4142) var(--hair),
+    calc(100% - var(--hair)) calc(var(--cut) + var(--hair) * 0.4142),
+    calc(100% - var(--hair)) calc(100% - var(--hair)),
+    calc(var(--cut) + var(--hair) * 0.4142) calc(100% - var(--hair)),
+    var(--hair) calc(100% - var(--cut) - var(--hair) * 0.4142),
+    var(--hair) var(--hair)
+  );
+  transition: background-color 120ms;
+}
+
+/* clip-path also clips outlines: clipped focusables show a 2px ring inside the shape instead */
+.chamfer:focus-visible,
+.chamfer-sm:focus-visible {
+  --frame: var(--accent);
+  --hair: 2px;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Background: a faint grid behind everything */
+.texture {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("./assets/texture-grid.png") center / 768px repeat;
+  mix-blend-mode: screen;
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+/* Header: the red shard band behind the mark, the scope breadcrumb on the right */
 .topbar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: 0 24px;
+  min-height: 64px;
+  padding-right: 16px;
+  overflow: clip;
+}
+
+/* carries the band's baseline on past the image to the right edge */
+.topbar::after {
+  content: "";
+  position: absolute;
+  top: 62px;
+  left: 596px;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: auto;
+  max-width: none;
+  height: 64px;
+  pointer-events: none;
 }
 
 .wordmark {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  position: relative;
+  display: flex;
+  flex: 0 0 min(100%, 460px);
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding-left: 14px;
+  color: var(--on-accent);
+  font: 800 36px / 1 var(--font-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.glyph {
+  width: 40px;
+  height: 40px;
+  padding: 5px;
+  background: var(--bg);
 }
 
 .scope {
-  color: var(--text-dim);
+  position: relative;
+  display: flex;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 0;
   min-width: 0;
+  padding-block: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
+}
+
+/* trailing, so a wrapped line ends on a separator instead of starting with one */
+.crumb:not(:last-child)::after {
+  content: "//" / "";
+  margin-inline: 0.6em;
+  color: var(--accent);
+}
+
+@media (max-width: 759px) {
+  .scope {
+    justify-content: flex-start;
+    padding: 10px 16px 12px;
+    text-align: left;
+  }
 }
 
 /* Columns: overview | map | evidence; collapses to two, then one */
@@ -108,8 +264,8 @@ ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 24px 16px;
-  padding: 16px;
+  gap: 28px 20px;
+  padding: 20px 16px;
 }
 
 .overview,
@@ -117,20 +273,42 @@ ul {
 .evidence {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
-h2 {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
+/* Section tabs: a red parallelogram, the slash ornament, then a hairline to the column edge */
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.overview h2 {
-  margin-top: 8px;
+.tab > span {
+  padding: 3px 20px 2px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: italic 700 19px / 1.2 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.tab > .slash {
+  flex: none;
+  width: 24px;
+  height: 16px;
+}
+
+.tab::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.overview .tab {
+  margin-top: 10px;
 }
 
 @media (min-width: 760px) {
@@ -149,7 +327,7 @@ h2 {
   }
 
   .layout {
-    grid-template-columns: 320px minmax(0, 1fr) 360px;
+    grid-template-columns: 320px minmax(0, 1fr) 380px;
     min-height: 0;
     padding-block: 0;
   }
@@ -158,7 +336,7 @@ h2 {
   .stage,
   .evidence {
     overflow-y: auto;
-    padding-block: 16px;
+    padding-block: 20px;
     grid-row: auto;
   }
 
@@ -173,7 +351,7 @@ h2 {
 /* Pickers */
 .pickers {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .field {
@@ -182,50 +360,69 @@ h2 {
 }
 
 label {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
 select {
   width: 100%;
-  min-height: 36px;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
+  min-height: 40px;
+  padding: 8px 34px 8px 12px;
+  border: 0;
+  background:
+    var(--surface-2)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ECE8E1' stroke-width='1.6'/%3E%3C/svg%3E")
+    no-repeat right 12px center / 12px 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--text);
-  font: inherit;
+  font: 500 15px / 1.3 var(--font-body);
+  appearance: none;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  transition: box-shadow 120ms;
+}
+
+/* zero-specificity hover so focus and disabled always win */
+select:where(:hover:not(:disabled)) {
+  box-shadow: inset 0 0 0 1px var(--text-dim);
+}
+
+select:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 select:disabled {
   color: var(--text-dim);
+  cursor: default;
+}
+
+select option {
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 /* Setup cards */
 .cards {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   padding: 0;
   list-style: none;
 }
 
-/* positioned (like .table-wrap) so visually hidden text stays inside its box */
+/* positioned by .chamfer (like .table-wrap) so visually hidden text stays inside its box */
 .card {
-  position: relative;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  padding: 14px 14px 14px 17px;
+  border: 0;
   background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 120ms,
-    background-color 120ms;
+  transition: background-color 120ms;
 }
 
 .card:hover {
@@ -233,66 +430,107 @@ select:disabled {
 }
 
 .card[aria-pressed="true"] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  background: var(--surface-2);
+  --frame: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.card[aria-pressed="true"]:focus-visible {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 0 0 2px var(--accent);
 }
 
 .formation {
-  font-size: 15px;
-  font-weight: 600;
+  font: 700 21px / 1.1 var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .share-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "share whisker"
+    "interval whisker";
   align-items: center;
-  gap: 8px;
+  column-gap: 16px;
 }
 
 .share {
-  font-size: 15px;
-  font-weight: 600;
-  min-width: 3ch;
+  grid-area: share;
+  font: 800 44px / 0.95 var(--font-display);
+}
+
+.card[aria-pressed="true"] .share {
+  color: var(--accent);
+}
+
+.whisker {
+  grid-area: whisker;
+  width: 100%;
+  height: 14px;
+}
+
+.whisker line {
+  vector-effect: non-scaling-stroke;
 }
 
 .whisker-axis {
-  stroke: var(--line);
-  stroke-width: 2;
+  stroke: var(--text-faint);
+  stroke-width: 1;
 }
 
 .whisker-range {
   stroke: var(--text-dim);
-  stroke-width: 2;
-  stroke-linecap: round;
+  stroke-width: 6;
+}
+
+.card[aria-pressed="true"] .whisker-range {
+  stroke: var(--accent);
 }
 
 .whisker-share {
-  fill: var(--text);
+  stroke: var(--text);
+  stroke-width: 2;
 }
 
 .interval {
+  grid-area: interval;
+  margin-top: 2px;
   font-size: 12px;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
 }
 
 .evidence-text,
-.facts,
-.agents {
-  font-size: 12px;
+.facts {
+  font-size: 13px;
   color: var(--text-dim);
 }
 
-.facts,
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
 .agents {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 4px;
+  margin-top: 2px;
 }
 
 .agent {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  padding: 2px 5px 2px 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 13px / 1.3 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .swatch {
@@ -302,17 +540,53 @@ select:disabled {
   border-radius: 50%;
 }
 
-.reason {
-  display: grid;
-  gap: 4px;
-  padding: 12px;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
+.agent .swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
 }
 
-.reason-title {
-  font-size: 15px;
-  font-weight: 600;
+/* Empty and no-result panels: the reason over a faint line drawing */
+.empty {
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  min-height: 168px;
+  padding: 18px 18px 16px;
+  background: var(--surface);
+}
+
+.empty-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.empty-title {
+  font: 700 21px / 1.15 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.empty-detail {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+/* Errors: bone text on a panel with a red bar; red text is reserved for large type */
+.error {
+  --frame: var(--loss);
+  padding: 10px 14px 10px 16px;
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--loss);
+  color: var(--text);
 }
 
 /* Map small multiples */
@@ -355,29 +629,38 @@ figcaption {
   gap: 6px;
 }
 
-/* Evidence table */
+/* Rounds table */
+.table-frame {
+  background: var(--surface);
+}
+
+/* positioned so visually hidden text stays inside the scroller */
 .table-wrap {
   position: relative;
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
+}
+
+/* inside the frame's clip, so the ring is drawn inward */
+.table-wrap:focus-visible {
+  outline-offset: -3px;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 th {
-  font-weight: 600;
+  padding-block: 9px 8px;
+  background: var(--surface-2);
   color: var(--text-dim);
+  font-size: 10.5px;
 }
 
 th,
 td {
-  padding: 6px 3px;
+  padding: 7px 4px;
   text-align: left;
   white-space: nowrap;
   border-bottom: 1px solid var(--line);
@@ -385,12 +668,12 @@ td {
 
 th:first-child,
 td:first-child {
-  padding-left: 8px;
+  padding-left: 10px;
 }
 
 th:last-child,
 td:last-child {
-  padding-right: 4px;
+  padding-right: 8px;
 }
 
 tr:last-child td {
@@ -401,8 +684,21 @@ tr:last-child td {
   text-align: right;
 }
 
+td.date,
+td.num {
+  font-size: 11.5px;
+}
+
 td.date {
   color: var(--text-dim);
+}
+
+/* 19px bold: red and teal text stay at large-text sizes */
+td.won,
+td.lost {
+  font: 700 19px / 1 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 td.won {
@@ -417,12 +713,16 @@ tr[aria-current="true"] td {
   background: var(--surface-2);
 }
 
+tr[aria-current="true"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
 .medoid-mark {
   color: var(--text-dim);
 }
 
 .table-note {
-  padding: 6px 8px;
+  padding: 8px 12px 10px;
   border-top: 1px solid var(--line);
 }
 
@@ -431,10 +731,28 @@ td.opponent {
   min-width: 6ch;
 }
 
-.replay,
+.replay {
+  min-height: 30px;
+  padding: 3px 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 600 14px / 1 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.replay:hover {
+  --frame: var(--accent);
+}
+
+.replay:active {
+  --frame: var(--accent-press);
+  background: var(--surface-2);
+}
+
 .ctl {
-  min-height: 28px;
-  padding: 2px 6px;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface-2);
@@ -442,10 +760,6 @@ td.opponent {
   font: inherit;
   cursor: pointer;
   transition: border-color 120ms;
-}
-
-.replay:hover {
-  border-color: var(--text-dim);
 }
 
 /* Replay: one larger map, a control bar, the scrubber and its event strip */
@@ -641,17 +955,49 @@ td.opponent {
 }
 
 .footer {
-  padding: 8px 16px;
+  padding: 10px 16px;
   border-top: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--text-dim);
+  font-size: 11px;
+  color: var(--text-faint);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .replay,
+  .chamfer::before,
+  .chamfer-sm::before,
+  select,
   .ctl,
   .segmented button {
     transition: none;
+  }
+}
+
+/* Forced colours drop backgrounds and shadows, so the shapes come back as plain borders */
+@media (forced-colors: active) {
+  .chamfer,
+  .chamfer-sm,
+  select,
+  .tab > span {
+    clip-path: none;
+    border: 1px solid CanvasText;
+  }
+
+  .chamfer::before,
+  .chamfer-sm::before {
+    content: none;
+  }
+
+  .chamfer:focus-visible,
+  .chamfer-sm:focus-visible,
+  select:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}
+
+@media print {
+  .texture,
+  .band {
+    display: none;
   }
 }

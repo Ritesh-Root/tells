@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { getMapFrame, getMaps, getRound, getSetups, getTeams, type RoundRef } from "./api";
+import glyph from "./assets/glyph.svg";
+import band from "./assets/header-band.svg";
+import slash from "./assets/slash.svg";
 import { EvidenceList, roundKey } from "./evidence/EvidenceList";
 import { dotColor, MapCanvas, setupColors } from "./map/MapCanvas";
 import { Replay } from "./replay/Replay";
 import { agentName } from "./setups/SetupCard";
-import { SetupList } from "./setups/SetupList";
+import { Empty, SetupList } from "./setups/SetupList";
 
 const NO_SETUPS: never[] = [];
 
@@ -47,6 +50,16 @@ function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Promise<T
 
 const title = (map: string) => map.charAt(0).toUpperCase() + map.slice(1);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** A section heading drawn as a red slanted tab with the slash ornament after it. */
+function Tab({ id, children }: { id?: string; children: string }) {
+  return (
+    <h2 className="tab" id={id}>
+      <span>{children}</span>
+      <img className="slash" src={slash} alt="" width="24" height="16" />
+    </h2>
+  );
+}
 
 export function App() {
   const [sel, setSel] = useState(readUrl);
@@ -98,9 +111,13 @@ export function App() {
   const mapLabel = map ? `map of ${title(map)}` : "map";
 
   const d = setups.data;
-  const scope = d
-    ? `${d.team} · ${title(d.map)} · on defense · ${d.defense_rounds} defensive rounds (${d.excluded_early_contact} early-contact excluded) · ${d.series} series`
-    : "Pick a team and map to see how they set up on defense.";
+  // drawn as a breadcrumb; the separators come from CSS
+  const scope = d && [
+    d.team,
+    title(d.map),
+    "on defense",
+    `${d.defense_rounds} defensive rounds (${d.excluded_early_contact} early-contact excluded) · ${d.series} series`,
+  ];
 
   const onReplay = (r: RoundRef) => setSel({ team, map, setup: setup?.setup_id ?? null, round: roundKey(r) });
   const closeReplay = () => {
@@ -120,9 +137,22 @@ export function App() {
 
   return (
     <>
+      <div className="texture" aria-hidden="true" />
       <header className="topbar">
-        <h1 className="wordmark">Tells</h1>
-        <p className="scope">{scope}</p>
+        <img className="band" src={band} alt="" width="1067" height="64" />
+        <h1 className="wordmark">
+          <img className="glyph chamfer-sm" src={glyph} alt="Tells" width="40" height="40" />
+          <span aria-hidden="true">Tells</span>
+        </h1>
+        <p className="scope">
+          {scope
+            ? scope.map((part) => (
+                <span key={part} className="crumb">
+                  {part}{" "}
+                </span>
+              ))
+            : "Pick a team and map to see how they set up on defense."}
+        </p>
       </header>
 
       <main className="layout">
@@ -163,33 +193,33 @@ export function App() {
             </div>
           </div>
           {teams.error && (
-            <p className="error" role="alert">
+            <p className="error chamfer" role="alert">
               Could not load teams: {teams.error}. Check that <code>tells serve</code> is running.
             </p>
           )}
           {maps.error && (
-            <p className="error" role="alert">
+            <p className="error chamfer" role="alert">
               Could not load maps: {maps.error}
             </p>
           )}
 
-          <h2>Defensive setups</h2>
+          <Tab>Defensive setups</Tab>
           {setups.error && (
-            <p className="error" role="alert">
+            <p className="error chamfer" role="alert">
               Could not load setups: {setups.error}
             </p>
           )}
-          {!setups.data && !setups.error && (
-            <p className="meta">
-              {!team
-                ? "No team chosen yet."
-                : map
-                  ? "Loading setups…"
-                  : maps.data
-                    ? "No maps for this team."
-                    : "Loading maps…"}
-            </p>
-          )}
+          {!setups.data &&
+            !setups.error &&
+            (!team ? (
+              <Empty title="No team chosen yet." />
+            ) : map ? (
+              <p className="meta">Loading setups…</p>
+            ) : maps.data ? (
+              <Empty title="No maps for this team." />
+            ) : (
+              <p className="meta">Loading maps…</p>
+            ))}
           {d && (
             <SetupList
               data={d}
@@ -200,9 +230,9 @@ export function App() {
         </section>
 
         <section className="stage">
-          <h2>{member ? "Replay" : "Positions"}</h2>
+          <Tab>{member ? "Replay" : "Positions"}</Tab>
           {frame.error && (
-            <p className="error" role="alert">
+            <p className="error chamfer" role="alert">
               Could not draw the map: {frame.error}
             </p>
           )}
@@ -219,7 +249,7 @@ export function App() {
           ) : member ? (
             <div className="replay-wait">
               {replay.error ? (
-                <p className="error" role="alert">
+                <p className="error chamfer" role="alert">
                   Could not load the round: {replay.error}
                 </p>
               ) : (
@@ -292,15 +322,17 @@ export function App() {
         </section>
 
         <section className="evidence">
-          <h2 id="evidence-h">Rounds in this setup</h2>
+          <Tab id="evidence-h">Rounds in this setup</Tab>
           {setup ? (
             <EvidenceList setup={setup} selectedRound={round} labelledBy="evidence-h" onReplay={onReplay} />
           ) : (
-            <p className="meta">
-              {d && list.length === 0
-                ? "No recurring setup, so no rounds to list."
-                : "Pick a setup to list the rounds behind it."}
-            </p>
+            <Empty
+              title={
+                d && list.length === 0
+                  ? "No recurring setup, so no rounds to list."
+                  : "Pick a setup to list the rounds behind it."
+              }
+            />
           )}
         </section>
       </main>

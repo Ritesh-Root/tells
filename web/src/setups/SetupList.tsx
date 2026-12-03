@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import type { SetupsResponse } from "../api";
+import emptyArt from "../assets/empty-state.png";
 import { SetupCard } from "./SetupCard";
 
 type Props = {
@@ -7,17 +9,27 @@ type Props = {
   onSelect: (setupId: string) => void;
 };
 
+/** An empty or no-result panel: the reason over the line-art backdrop, details beneath. */
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="empty chamfer">
+      <img className="empty-art" src={emptyArt} alt="" width="960" height="540" />
+      <p className="empty-title">{title}</p>
+      {children}
+    </div>
+  );
+}
+
 /** Ranked setup cards, or the API's reason with the counts behind it. */
 export function SetupList({ data, selectedId, onSelect }: Props) {
   if (data.reason || data.setups.length === 0) {
     return (
-      <div className="reason">
-        <p className="reason-title">{data.reason ?? "No recurring setup yet"}</p>
-        <p className="meta">
+      <Empty title={data.reason ?? "No recurring setup yet"}>
+        <p className="empty-detail">
           {data.defense_rounds} defensive rounds on this map, {data.excluded_early_contact} left out for early
           contact.
         </p>
-      </div>
+      </Empty>
     );
   }
   // one scale for every whisker so cards compare at a glance; rounded up to the next 10%
