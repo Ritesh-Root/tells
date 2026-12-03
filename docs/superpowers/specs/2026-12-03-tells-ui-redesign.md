@@ -20,7 +20,7 @@ Replaces the visual direction of the M1 slice (spec §7.3 still holds: dark-firs
 | `--text-dim` | `#AEB6BD` | secondary text |
 | `--text-faint` | `#8A96A0` | meta text; ≥ 4.5:1 on every surface and `--map-floor` |
 | `--accent` | `#FF4655` | selection, focus ring, primary button, key numerals, header band |
-| `--accent-press` | `#D93A48` | pressed/hover on red |
+| `--accent-press` | `#ED414F` | pressed/hover on red (navy text 4.62:1; #D93A48 gave 3.93:1) |
 | `--on-accent` | `#0F1923` | any text or icon on a red fill (5.29:1); bone on red fails (2.75:1) |
 | `--atk` | `#FF4655` | attacking side |
 | `--def` | `#3FD9C3` | defending side |
