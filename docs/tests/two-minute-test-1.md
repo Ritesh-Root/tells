@@ -84,3 +84,40 @@ How these were counted:
 - Latency is cold: a fresh `create_app` (empty setups and map-frame caches) per team-map, timed through `TestClient`. With 10 samples the p95 is interpolated between the two slowest.
 - The reaction share counts every one of the 191 team-maps in its denominator, including any with no listed formation.
 - Survival is high (95.7%): the 2-series rule and the Jaccard 0.6 rule remove few clusters at this threshold. The re-test, not this number, shows whether variants read as distinct setups.
+
+## Proxy re-test after M2 part 1 (2026-12-03)
+
+Same brief and three roles as the first run, against the M2 part 1 build (formation cards, baseline, how it lost, reactions). Testers A and B used FlyQuest Red / Haven. Tester C used Team Liquid Visa / Split, the largest verified 2-site team-map (218 defense rounds). Tester A's scroll command moved only the window, which no longer scrolls in the new layout; B and C used a mouse-wheel scroll over the column they wanted.
+
+### Against the pass criteria (spec 7)
+
+| Criterion | A | B | C |
+|---|---|---|---|
+| Names a formation with its share | 1 A · 1 B · 2 C · 1 Mid, 11% | same, 11% (top two tie) | 1 A · 1 B · 3 Mid, 35% |
+| Gives a "how it lost" fact | lost rounds were mostly A plants at 45–56 s | losses mostly A plants | 18 losses split 9 A plants, 9 B plants |
+| Reports the layout jump | no | no | no |
+| Reports the share wording as confusing | yes: "11% reads like a win rate at first glance" | numbers on different bases (141 vs 112) | "likely 30–41%" is jargon |
+
+Result: three of four criteria pass. The share wording still confuses at first glance, so part 1 is not done until that is fixed and re-tested.
+
+### Answers in short
+
+- A: no default (two openings at 11%); Operator on the C side early in about a third of rounds; the 1 A · 2 B · 2 C look lost 0 of 4; a late A hit looks promising. All hedged on small samples.
+- B: won 56% of 141 defense rounds; no default; losses mostly A plants; one replay (round 25 vs SEN Otters) matched "lost, planted A".
+- C: won 63% on Split defense; most common opening 1 A · 1 B · 3 Mid (35%); losses split evenly between A and B plants, so no clear weak site.
+
+### What was confusing (new or still open)
+
+- Clicking a "planted A" or reaction filter shows no visible change: the rounds table is below the maps, off-screen in its own scrolling column (A, C).
+- "Variant" is unexplained, and "Variant 1: won 6 of 6" beside "won 8 of 12" is hard to read (A, B, C).
+- "4v2" in how-it-lost is unexplained (C). A stray comma sits between the A and B lines (C).
+- The replay does not show which formation the round belongs to, and its markers have no legend in view (B, C). B misread round 25's opening as 2 A / 2 C / 1 Mid; the data gives 1 A · 1 B · 2 C · 1 Mid at 8.0 s, the same time the replay uses.
+- An agent tag is clipped at the right edge of the Later map (C).
+- The two columns scroll separately, and the first scroll often hits the wrong one (C).
+
+### What was missing (for later parts)
+
+- A plain "what to do" line or weakest-site call, and attack-side advice (all three). Counters are M3.
+- Roster and date filters, since older rounds have other players (A, B). The date range is part 4.
+- Utility habits (A, C). Utility heatmaps are part 3.
+- A lost-only filter and a way to see the excluded early-contact rounds (B).
