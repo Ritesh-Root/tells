@@ -30,3 +30,16 @@ def test_measure_reports_aggregates_only(fixture_db_path):
     assert not any(isinstance(x, str) for v in r.values() for x in (v if isinstance(v, list) else [v]))
     assert r["team_maps"] >= 1
     ms.check(r)
+
+
+def test_failed_sweep_prints_no_identifiers(monkeypatch, capsys, fixture_db_path):
+    def boom(*a, **k):
+        raise RuntimeError("team_id=SECRET-TEAM-42 map=haven https://example.invalid/x")
+
+    monkeypatch.setenv("TELLS_DB", str(fixture_db_path))
+    monkeypatch.setattr(ms, "measure", boom)
+    assert ms.main() == 1
+    out = capsys.readouterr()
+    text = out.out + out.err
+    assert "SECRET-TEAM-42" not in text and "team_id=" not in text and "haven" not in text and "http" not in text
+    assert "RuntimeError: sweep failed (details withheld)" in out.err

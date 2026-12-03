@@ -89,10 +89,10 @@ def test_same_formation_variants_ranked_by_size(monkeypatch):
     monkeypatch.setattr(setups_mod, "CLUSTER_THRESHOLD", 600.0)
     rng = np.random.default_rng(0)
     shifted = [(x, y + 1200) for x, y in L1]  # same 2 A · 1 B · 1 C · 1 Mid label, 1200 units away
-    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([shifted] * 3 + [L1] * 4)]
+    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([shifted] * 6 + [L1] * 8)]
     (f,), other = group_formations(rounds, SITES, _series(rounds))
-    assert [(v.setup_id, len(v.members)) for v in f.variants] == [(f"{F1}#1", 4), (f"{F1}#2", 3)]
-    assert len(f.members) == 7 and other == []
+    assert [(v.setup_id, len(v.members)) for v in f.variants] == [(f"{F1}#1", 8), (f"{F1}#2", 6)]
+    assert len(f.members) == 14 and other == []
 
 
 def test_group_formations_skips_early_contact():
@@ -125,10 +125,10 @@ def test_separated_variants_are_stable(monkeypatch):
     monkeypatch.setattr(setups_mod, "CLUSTER_THRESHOLD", 600.0)
     rng = np.random.default_rng(0)
     shifted = [(x, y + 1200) for x, y in L1]
-    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([L1] * 3 + [shifted] * 3)]
+    rounds = [_round(rng, i + 1, lay) for i, lay in enumerate([L1] * 8 + [shifted] * 8)]
     (f,), _ = group_formations(rounds, SITES, _series(rounds))
-    assert [(v.setup_id, len(v.members)) for v in f.variants] == [(f"{F1}#1", 3), (f"{F1}#2", 3)]
-    assert all(v.stability is not None and v.stability >= 0.99 for v in f.variants)
+    assert [(v.setup_id, len(v.members)) for v in f.variants] == [(f"{F1}#1", 8), (f"{F1}#2", 8)]
+    assert all(v.stability is not None and v.stability >= 0.6 for v in f.variants)
     assert all(v.medoid in v.members for v in f.variants)
 
 
@@ -140,6 +140,14 @@ def test_stability_low_when_cluster_needs_every_series():
     sid = [f"s{i // 2}" for i in range(8)]
     (score,) = stability(np.zeros((8, 8)), sid, [list(range(8))], labels=labels)
     assert score is not None and score < 0.6
+
+
+def test_stability_ignores_resample_clusters_below_the_round_floor():
+    # rounds 0-1 are series s0, round 2 is s1; everything always clusters together. Drawing only s0 leaves a
+    # 2-round cluster, below MIN_SETUP_ROUNDS, so it is no match: that resample scores 0 instead of 1.
+    sid = ["s0", "s0", "s1"]
+    (score,) = stability(np.zeros((3, 3)), sid, [[0, 1, 2]], labels=lambda dm: np.ones(len(dm), dtype=int))
+    assert score is not None and 0.5 < score < 0.8  # 1 of 3 usable resamples is a 0, the other 2 are 1
 
 
 def test_stability_none_when_rarely_usable():

@@ -16,6 +16,7 @@ def _rounds(groups):
             snaps.append(RoundSnapshots(
                 "g1", n, "t1", 8.0, 25.0, extra.get("early", False), extra.get("contact", contact_xy is not None),
                 [("p1", *MID)], [] if extra.get("no_later") else [("p1", *(AT_A if moved else MID))], contact_xy,
+                extra.get("contact_player"),
             ))
             series["g1", n] = f"s{extra.get('series', i % 3)}"
     return find_reactions(snaps, SITES, series)
@@ -39,19 +40,35 @@ def test_reaction_not_above_baseline_dropped():
     assert _rounds([_group(3, 5), _group(4, 5, None)]) == []
 
 
+def test_reaction_needs_a_base_of_three_rounds():
+    assert _rounds([_group(4, 5), _group(0, 2, None)]) == []
+    assert _rounds([_group(4, 5)]) == []
+
+
+def test_reaction_must_beat_base_by_fisher_test():
+    # 3/5 vs 2/6 is above the base by point estimate but one-sided Fisher p is about 0.28
+    assert _rounds([_group(3, 5), _group(2, 6, None)]) == []
+
+
+def test_contact_players_own_rounds_excluded_for_them():
+    # p1 is the contact player in 2 rounds: those count nowhere for p1, leaving 3 of 3 against a 0 of 6 base
+    got = _rounds([_group(3, 3), _group(1, 2, contact_player="p1"), _group(0, 6, None)])
+    assert [(r.moved, r.rounds, r.base_moved, r.base_rounds) for r in got] == [(3, 3, 0, 6)]
+
+
 def test_contact_without_position_counts_nowhere():
     # contact happened but its place is unknown: in neither the A-side group nor the baseline
     unknown = [(False, None, {"contact": True}) for _ in range(4)]
-    got = _rounds([_group(3, 3), unknown])
-    assert [(r.moved, r.rounds, r.base_moved, r.base_rounds) for r in got] == [(3, 3, 0, 0)]
+    got = _rounds([_group(3, 3), unknown, _group(0, 6, None)])
+    assert [(r.moved, r.rounds, r.base_moved, r.base_rounds) for r in got] == [(3, 3, 0, 6)]
 
 
 def test_round_without_later_skipped():
-    got = _rounds([_group(3, 3), _group(0, 3, no_later=True), _group(0, 3, early=True)])
+    got = _rounds([_group(3, 3), _group(0, 3, no_later=True), _group(0, 3, early=True), _group(0, 6, None)])
     assert [(r.moved, r.rounds) for r in got] == [(3, 3)]
 
 
 def test_contact_side_uses_nearest_site_not_mid():
     # 3000 from A, 6000 from B: site_area says Mid but the contact side is A
-    got = _rounds([_group(3, 3, contact_xy=(-2000.0, 0.0))])
+    got = _rounds([_group(3, 3, contact_xy=(-2000.0, 0.0)), _group(0, 6, None)])
     assert [(r.side, r.moved) for r in got] == [("A", 3)]

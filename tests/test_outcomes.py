@@ -19,6 +19,8 @@ def test_economy_buckets():
     assert economy_bucket(2, 10000) == "half"
     assert economy_bucket(2, 20000) == "full"
     assert economy_bucket(2, None) is None
+    assert economy_bucket(1, None) == "pistol"
+    assert economy_bucket(13, math.nan) == "pistol"
     assert economy_bucket(2, math.nan) is None
 
 

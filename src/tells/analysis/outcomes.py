@@ -14,10 +14,10 @@ from tells.analysis.snapshots import alive_at
 
 
 def economy_bucket(round_no: int, loadout_value: float | None) -> str | None:
-    if loadout_value is None or not math.isfinite(loadout_value):
-        return None
     if round_no in PISTOL_ROUNDS:
         return "pistol"
+    if loadout_value is None or not math.isfinite(loadout_value):
+        return None
     return "eco" if loadout_value < ECO_MAX else "half" if loadout_value < HALF_MAX else "full"
 
 

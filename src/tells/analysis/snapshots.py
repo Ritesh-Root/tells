@@ -25,6 +25,8 @@ class RoundSnapshots:
     later: list[PlayerPos]
     # where the subject team's player stood, at the first contact after the opening (None: no such contact or no samples)
     contact_xy: tuple[float, float] | None = None
+    # the team player at that contact (hit or hitting); reactions skip the round for them (circular condition)
+    contact_player: str | None = None
 
 
 def position_at(samples: np.ndarray, t: float) -> tuple[float, float]:
@@ -101,16 +103,17 @@ def snapshots_for(con: duckdb.DuckDBPyConnection, team_id: str, map_name: str, s
         opening_t = opening_time(first_contact)
         arrays = {pid: np.array(rows, dtype=float) for pid, rows in samples[key].items()}
         first = next(((t, a, b) for t, a, b in contacts[key] if opening_t < t), None)
-        contact_xy = None
+        contact_xy = contact_player = None
         if first:
             t, actor, target = first
             mine = target if target in arrays else actor  # contacts are between the two teams
-            contact_xy = position_at(arrays[mine], t) if mine in arrays else None
+            if mine in arrays:
+                contact_xy, contact_player = position_at(arrays[mine], t), mine
 
         out.append(RoundSnapshots(
             gid, rn, team_id, opening_t, LATER_T, early_contact(first_contact),
             first is not None, _stand(arrays, life[key], opening_t),
             # a round over before LATER_T has no stand there, only clamped end-of-round positions (NaN end: keep)
-            [] if end_t < LATER_T else _stand(arrays, life[key], LATER_T), contact_xy,
+            [] if end_t < LATER_T else _stand(arrays, life[key], LATER_T), contact_xy, contact_player,
         ))
     return out

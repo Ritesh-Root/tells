@@ -79,10 +79,17 @@ def test_contact_xy_is_team_player_position(fixture_db):
     assert bravo[2].contact_xy == (2000.0, -3000.0)  # 201 is hit by 101 at t=10
 
 
+def test_contact_player_is_the_team_player_hit_or_hitting(fixture_db):
+    snaps = {s.round_no: s for s in snapshots_for(fixture_db, "100", "haven")}
+    assert (snaps[1].contact_player, snaps[3].contact_player) == ("101", "102")
+    bravo = {s.round_no: s for s in snapshots_for(fixture_db, "200", "haven", "defender")}
+    assert bravo[2].contact_player == "201"
+
+
 def test_contact_xy_none_without_contact(fixture_db_path, tmp_path):
     db = tmp_path / "nocontact.duckdb"
     shutil.copy(fixture_db_path, db)
     con = duckdb.connect(str(db))
     con.execute("DELETE FROM contacts WHERE game_id = 'g1' AND round_no = 1")
     snaps = {s.round_no: s for s in snapshots_for(con, "100", "haven")}
-    assert snaps[1].contact_xy is None and not snaps[1].contact_between
+    assert snaps[1].contact_xy is None and snaps[1].contact_player is None and not snaps[1].contact_between

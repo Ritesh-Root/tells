@@ -14,7 +14,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 from tells.analysis.mapframe import build_mapframe
-from tells.analysis.params import MAP_MIN_GAMES, MIN_SETUP_ROUNDS
+from tells.analysis.params import MAP_MIN_GAMES, MIN_SETUP_ROUNDS, STABILITY_N
 from tells.analysis.setups import _distances, _labels, group_formations
 from tells.analysis.snapshots import snapshots_for
 from tells.api.app import _ROUND_META, create_app
@@ -88,9 +88,7 @@ def check(r: dict) -> None:
     assert r["latency"] and all(t > 0 for t in r["latency"]), "latency must be positive"
 
 
-def main() -> int:
-    from tells.analysis.params import STABILITY_N
-
+def _report() -> int:
     r = measure(Path(os.environ["TELLS_DB"]))
     check(r)
     q25, med, q75 = np.percentile(r["coverage"], [25, 50, 75])
@@ -103,6 +101,14 @@ def main() -> int:
     print(f"team-maps with a reaction finding: {r['reaction_share']:.3f}")
     print(f"cold latency over the {len(r['latency'])} largest team-maps (fresh app each): p95 {p95:.3f} s, max {max(r['latency']):.3f} s, median {np.median(r['latency']):.3f} s  -> {'PASS' if ok_lat else 'FAIL'} (p95 < 2 s)")
     return 0 if ok_cov and ok_lat else 1
+
+
+def main() -> int:
+    try:
+        return _report()
+    except Exception as e:  # noqa: BLE001 - errors can carry team ids, maps or URLs; say only what kind of failure it was
+        print(f"{type(e).__name__}: sweep failed (details withheld)", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

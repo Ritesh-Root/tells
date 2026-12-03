@@ -138,9 +138,15 @@ def _reactions(members: list[RoundSnapshots], found: list[Reaction], meta: dict,
     for r in sorted(members, key=lambda r: (meta[_key(r)][1] or "", *_key(r))):
         for pid, _, _ in r.opening:
             latest[pid] = players[r.game_id, pid]
+    def agents(f: Reaction) -> tuple[str, bool]:
+        """The agent the player had in most of the finding's moved rounds, and whether some other agent also moved."""
+        counts = Counter(players[g, f.player_id][1] for g, _ in f.round_keys)
+        top = min(counts, key=lambda a: (-counts[a], a or ""))
+        return top, counts[top] < len(f.round_keys)
+
     return [
-        {"player_id": f.player_id, "name": latest[f.player_id][0], "agent": latest[f.player_id][1], "from": f.from_area,
-         "to": f.to_area, "side": f.side, "moved": f.moved, "rounds": f.rounds, "series": f.series,
+        {"player_id": f.player_id, "name": latest[f.player_id][0], "agent": (mode := agents(f))[0], "agent_mostly": mode[1],
+         "from": f.from_area, "to": f.to_area, "side": f.side, "moved": f.moved, "rounds": f.rounds, "series": f.series,
          "base_moved": f.base_moved, "base_rounds": f.base_rounds, "round_keys": [list(k) for k in f.round_keys]}
         for f in found
         if (f.player_id, f.from_area) in stood

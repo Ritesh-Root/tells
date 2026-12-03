@@ -169,7 +169,9 @@ def test_setups_baseline_counts_all_defense_rounds(rich_client):
 def test_setups_members_have_economy_words(rich_client):
     members = [m for f in _setups_body(rich_client)["formations"] for m in f["members"]]
     assert members and {m["economy"] for m in members} <= {"pistol", "eco", "half", "full", None}
-    assert None in {m["economy"] for m in members}  # g3's loadout is NaN
+    # g3's round-1 loadout is NaN but round 1 is a pistol round, so it still reads "pistol"
+    g3 = next(m for m in members if m["game_id"] == "g3")
+    assert (g3["loadout_value"], g3["economy"]) == (None, "pistol")
 
 
 def test_setups_how_lost_counts_only_losses(rich_client):
@@ -196,11 +198,17 @@ def test_setups_no_recurring_formation_reason(rich_db, monkeypatch):
 
 @pytest.fixture(scope="module")
 def reaction_client(rich_db, tmp_path_factory):
-    """rich_db where player 105 walks from Mid to the B site after the first contact in all three round-1 games."""
+    """rich_db where player 105 walks from Mid to the B site after the first contact in all three round-1 games,
+    plus a round 5 per game (a copy of round 1 before the walk, with the same opening and no contact row) as the no-contact base."""
     db = tmp_path_factory.mktemp("react") / "r.duckdb"
     shutil.copy(rich_db, db)
     con = duckdb.connect(str(db))
+    for table in ("loadouts", "rounds", "round_teams", "samples", "life"):
+        cols = [c for c, in con.execute("SELECT column_name FROM information_schema.columns WHERE table_name = ? ORDER BY ordinal_position", [table]).fetchall()]
+        sel = ", ".join("5" if c == "round_no" else "6.0" if table == "rounds" and c == "first_contact_t" else c for c in cols)
+        con.execute(f"INSERT INTO {table} SELECT {sel} FROM {table} WHERE round_no = 1")
     con.execute("UPDATE samples SET x = 0, y = 4000 WHERE player_id = '105' AND round_no = 1 AND t > 10")
+    con.execute("UPDATE players SET agent = 'sage' WHERE game_id = 'g3' AND player_id = '105'")  # a different agent in one moved round
     # the fixture samples only the first and last second: add a stay at the start spot to 10 s, then the B site from 20 s
     for gid in ("g1", "g2", "g3"):
         con.execute("INSERT INTO samples VALUES (?, 1, '105', 10.0, -1500, -2500), (?, 1, '105', 20.0, 0, 4000)", [gid, gid])
@@ -216,8 +224,9 @@ def test_setups_reactions_scoped_to_formation(reaction_client):
     openings = {(p["player_id"], site_area(p["x"], p["y"], sites)) for m in f["members"] for p in m["opening"]}
     assert all((r["player_id"], r["from"]) in openings for r in f["reactions"])
     r = next(r for r in f["reactions"] if r["player_id"] == "105")
-    assert (r["name"], r["agent"], r["from"], r["to"]) == ("alpha5", "jett", "Mid", site_area(0, 4000, sites))
-    assert (r["moved"], r["rounds"], r["series"], r["base_moved"], r["base_rounds"]) == (3, 3, 2, 0, 0)
+    # agent is the mode over the moved rounds (jett in g1 and g2, sage in g3), so it is flagged as not unanimous
+    assert (r["name"], r["agent"], r["agent_mostly"], r["from"], r["to"]) == ("alpha5", "jett", True, "Mid", site_area(0, 4000, sites))
+    assert (r["moved"], r["rounds"], r["series"], r["base_moved"], r["base_rounds"]) == (3, 3, 2, 0, 3)
     assert sorted(map(tuple, r["round_keys"])) == [("g1", 1), ("g2", 1), ("g3", 1)]
 
 

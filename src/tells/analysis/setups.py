@@ -107,7 +107,7 @@ def stability(
 
     A resample draws the series with replacement and reclusters the distinct rounds of the drawn series. A cluster
     needs at least 2 of its rounds drawn to score; it then scores the best Jaccard between those drawn rounds and
-    any resample cluster, both restricted to the drawn rounds.
+    any resample cluster of at least MIN_SETUP_ROUNDS rounds (0.0 with none), both restricted to the drawn rounds.
     """
     ids = sorted(set(series_ids))
     rows = {s: [i for i, x in enumerate(series_ids) if x == s] for s in ids}
@@ -123,7 +123,7 @@ def stability(
         for c, cs in enumerate(sets):
             kept = cs & present
             if len(kept) >= 2:
-                scores[c].append(max(len(kept & g) / len(kept | g) for g in groups))
+                scores[c].append(max((len(kept & g) / len(kept | g) for g in groups if len(g) >= MIN_SETUP_ROUNDS), default=0.0))
     return [float(np.mean(s)) if len(s) >= STABILITY_MIN_USABLE * n_boot else None for s in scores]
 
 

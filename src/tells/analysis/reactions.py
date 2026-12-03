@@ -3,7 +3,13 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
-from tells.analysis.params import REACTION_MIN_ROUNDS, REACTION_MIN_SERIES
+from scipy.stats import fisher_exact
+
+from tells.analysis.params import (
+    REACTION_MAX_P,
+    REACTION_MIN_ROUNDS,
+    REACTION_MIN_SERIES,
+)
 from tells.analysis.setups import nearest_site, site_area
 from tells.analysis.snapshots import RoundSnapshots
 
@@ -31,6 +37,11 @@ def _side(r: RoundSnapshots, sites: list[dict]) -> str | None:
     return None if r.contact_between else NO_CONTACT
 
 
+def _beats_base(moved: int, rounds: int, base_moved: int, base_rounds: int) -> bool:
+    table = [[moved, rounds - moved], [base_moved, base_rounds - base_moved]]
+    return fisher_exact(table, alternative="greater")[1] < REACTION_MAX_P
+
+
 def find_reactions(rounds: list[RoundSnapshots], sites: list[dict], series: dict[tuple[str, int], str]) -> list[Reaction]:
     """Moves from an opening area to a later one that follow a contact side more often than they follow no contact."""
     # (player, from_area, side) -> [(round key, to_area)]
@@ -43,7 +54,7 @@ def find_reactions(rounds: list[RoundSnapshots], sites: list[dict], series: dict
             continue
         later = {pid: (x, y) for pid, x, y in r.later}
         for pid, x, y in r.opening:
-            if pid in later:
+            if pid in later and pid != r.contact_player:  # a player's own contact round says nothing about reacting to it
                 groups[pid, site_area(x, y, sites), side].append(((r.game_id, r.round_no), site_area(*later[pid], sites)))
     found = []
     for (pid, from_area, side), members in groups.items():
@@ -54,7 +65,11 @@ def find_reactions(rounds: list[RoundSnapshots], sites: list[dict], series: dict
             keys = [k for k, to in members if to == to_area]
             n_series = len({series[k] for k in keys})
             base_moved = sum(to == to_area for _, to in base)
-            base_rate = base_moved / len(base) if base else 0.0
-            if len(keys) >= REACTION_MIN_ROUNDS and n_series >= REACTION_MIN_SERIES and len(keys) / len(members) > base_rate:
+            if (
+                len(keys) >= REACTION_MIN_ROUNDS
+                and n_series >= REACTION_MIN_SERIES
+                and len(base) >= REACTION_MIN_ROUNDS
+                and _beats_base(len(keys), len(members), base_moved, len(base))
+            ):
                 found.append(Reaction(pid, from_area, to_area, side, len(keys), len(members), n_series, base_moved, len(base), keys))
     return sorted(found, key=lambda f: (-f.moved / f.rounds, -f.moved))
