@@ -39,7 +39,7 @@
 
 **Files:**
 - Create:
-  - `web/src/assets/{texture-grid.webp,empty-state.webp,header-band.svg,glyph.svg,slash.svg}` (copy from the controller's approved set at `.superpowers/sdd/2026-12-03-tells-ui-redesign/assets/`)
+  - `web/src/assets/{texture-grid.png,empty-state.png,header-band.svg,glyph.svg,slash.svg}` (copy from the controller's approved set at `.superpowers/sdd/2026-12-03-tells-ui-redesign/assets/`)
   - `web/THIRD_PARTY_LICENSES`
   - `web/src/styles.test.ts`
 - Modify:

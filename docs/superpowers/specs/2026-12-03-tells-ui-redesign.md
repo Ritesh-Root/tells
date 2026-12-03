@@ -89,13 +89,13 @@ Red as text only at ≥ 24px or ≥ 19px bold (4.42–5.29:1 on the surfaces). S
 ## Assets
 
 Assets are generated with the Codex CLI (`image_generation`) and hand-written SVG. They are original and contain no Riot artwork, logos or fonts. They live in `web/src/assets/`:
-- `texture-grid.webp`: tileable, line work on black.
-- `empty-state.webp`: line work on black.
+- `texture-grid.png`: tileable, line work on black.
+- `empty-state.png`: line work on black.
 - `header-band.svg`
 - `glyph.svg`: the product mark; the favicon uses it too.
 - `slash.svg`
 
-Raster files are WebP, each ≤ 120 KB.
+Raster files are PNG, each ≤ 120 KB.
 
 ## Unchanged
 
