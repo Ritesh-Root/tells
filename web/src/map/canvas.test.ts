@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import type { MapFrame } from "../api";
-import { fitBitmap, floorPath, type Pen, tokenReader, useCanvas } from "./canvas";
+import { clearTagY, fitBitmap, floorPath, type Pen, tokenReader, useCanvas } from "./canvas";
 
 test("fitBitmap resizes the bitmap only when the css size or devicePixelRatio changed", () => {
   let writes = 0;
@@ -128,4 +128,17 @@ test("canvas redraws when web fonts finish loading", async () => {
   expect(paint.mock.calls.length).toBe(before + 1);
   // drop the stub so jsdom's own (absent) property shows again
   delete (document as unknown as Record<string, unknown>).fonts;
+});
+
+test("a spawn tag that would cover a site letter moves just clear of it, away from the site", () => {
+  const tag = { x: 100, y: 100, w: 30, h: 17 };
+  const letter = (x: number, y: number) => ({ x, y, w: 16, h: 24 });
+  // nothing in the way: unchanged
+  expect(clearTagY(tag, [letter(200, 100)])).toBe(100);
+  // site just above the tag: pushed down until the boxes are 2px apart (12 + 8.5 + 2 below the letter)
+  expect(clearTagY(tag, [letter(105, 92)])).toBe(92 + 22.5);
+  // site just below: pushed up
+  expect(clearTagY(tag, [letter(95, 108)])).toBe(108 - 22.5);
+  // away side blocked by another letter: the other side
+  expect(clearTagY(tag, [letter(105, 92), letter(100, 130)])).toBe(92 - 22.5);
 });

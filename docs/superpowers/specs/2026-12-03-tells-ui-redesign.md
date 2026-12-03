@@ -99,6 +99,6 @@ Raster files are PNG, each ≤ 120 KB.
 
 ## Unchanged
 
-- Layout breakpoints: ≥ 1200px three columns, 760–1199px two, < 760px one.
+- Layout breakpoints: ≥ 1440px three columns (setups | maps | rounds); 760–1439px two (setups | centre), with the rounds table under the map panels and legend in the centre column; < 760px one. Visual order always follows DOM and keyboard order. Map panels stay roughly square and sit side by side whenever each can be at least 300px wide.
 - No horizontal page scroll at 320px.
 - Keyboard order, accessible names, URL state, copy and the replay label all stay as M1 built them.

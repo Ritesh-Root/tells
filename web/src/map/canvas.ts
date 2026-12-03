@@ -146,15 +146,40 @@ function drawTicks({ ctx, width, height, token }: Pen) {
   ctx.stroke();
 }
 
-/** A spawn label in a small chamfered tag, outlined and lettered in the side colour. */
-function drawTag({ ctx, token, font }: Pen, text: string, x: number, y: number, color: string) {
+/** A centred box in css px. */
+export type Box = { x: number; y: number; w: number; h: number };
+
+const overlaps = (a: Box, b: Box) =>
+  Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+
+/** Centre y for a spawn tag: unchanged when clear, else just past the letter it covers, away from it if that side is free. */
+export function clearTagY(tag: Box, letters: Box[], gap = 2): number {
+  const hit = letters.find((l) => overlaps(tag, l));
+  if (!hit) return tag.y;
+  const reach = (tag.h + hit.h) / 2 + gap;
+  const away = tag.y >= hit.y ? 1 : -1;
+  for (const dir of [away, -away]) {
+    const y = hit.y + dir * reach;
+    if (!letters.some((l) => overlaps({ ...tag, y }, l))) return y;
+  }
+  return tag.y;
+}
+
+/** A spawn label in a small chamfered tag, outlined and lettered in the side colour, kept off the site letters. */
+function drawTag(
+  { ctx, token, font }: Pen,
+  text: string,
+  [x, y]: [number, number],
+  color: string,
+  letters: Box[],
+) {
   ctx.font = font(11, 500, "mono");
   ctx.letterSpacing = "1.3px";
   const w = Math.round(ctx.measureText(text).width) + 10;
   const h = 17;
   const cut = 4;
   const l = Math.round(x - w / 2) + 0.5;
-  const t = Math.round(y - h / 2) + 0.5;
+  const t = Math.round(clearTagY({ x, y, w, h }, letters) - h / 2) + 0.5;
   ctx.beginPath();
   ctx.moveTo(l, t);
   ctx.lineTo(l + w - cut, t);
@@ -233,10 +258,15 @@ export function drawFloor(pen: Pen, frame: MapFrame) {
   ctx.fillStyle = token("--text");
   ctx.globalAlpha = 0.75;
   ctx.font = font(28, 800, "display");
-  for (const site of frame.sites) ctx.fillText(site.label, ...tf(site.x, site.y));
+  const letters: Box[] = [];
+  for (const site of frame.sites) {
+    const [x, y] = tf(site.x, site.y);
+    ctx.fillText(site.label, x, y);
+    letters.push({ x, y, w: ctx.measureText(site.label).width, h: 22 }); // 22: cap height of the 28px face
+  }
   ctx.globalAlpha = 1;
-  drawTag(pen, "ATK", ...tf(frame.spawns.attacker.x, frame.spawns.attacker.y), "--atk");
-  drawTag(pen, "DEF", ...tf(frame.spawns.defender.x, frame.spawns.defender.y), "--def");
+  drawTag(pen, "ATK", tf(frame.spawns.attacker.x, frame.spawns.attacker.y), "--atk", letters);
+  drawTag(pen, "DEF", tf(frame.spawns.defender.x, frame.spawns.defender.y), "--def", letters);
   return tf;
 }
 

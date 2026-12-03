@@ -260,7 +260,7 @@ th,
   }
 }
 
-/* Columns: overview | map | evidence; collapses to two, then one */
+/* Columns: overview | map | evidence from 1440px; below that the rounds sit under the maps, then one column */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -313,8 +313,10 @@ th,
 }
 
 @media (min-width: 760px) {
+  /* the second row takes any extra height, so the rounds stay right under the maps */
   .layout {
     grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .overview {
@@ -322,13 +324,14 @@ th,
   }
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1440px) {
   body {
     height: 100dvh;
   }
 
   .layout {
     grid-template-columns: 320px minmax(0, 1fr) 380px;
+    grid-template-rows: none;
     min-height: 0;
     padding-block: 0;
   }
@@ -589,10 +592,10 @@ select option {
   color: var(--text);
 }
 
-/* Map panels: a red view tag over a chamfered frame; the canvas fills the frame, which sets the size */
+/* Map panels: a red view tag over a square chamfered frame; side by side once each can be 300px wide */
 .multiples {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 16px 12px;
 }
 
@@ -659,19 +662,6 @@ select option {
   to {
     opacity: 1;
     translate: 100% 0;
-  }
-}
-
-/* From three columns up the panels sit side by side and take the column's height */
-@media (min-width: 1200px) {
-  .multiples {
-    flex: 1 1 0;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: 260px;
-  }
-
-  .map-frame {
-    aspect-ratio: auto;
   }
 }
 
@@ -831,7 +821,9 @@ td.opponent {
   letter-spacing: 0.02em;
 }
 
+/* full width so it lines up with the control bar; square until the height cap */
 .replay-frame {
+  width: 100%;
   max-height: max(320px, calc(100dvh - 320px));
 }
 
@@ -1046,19 +1038,6 @@ td.opponent {
   width: 2px;
   height: 100%;
   background: var(--text-dim);
-}
-
-/* From three columns up the replay map takes the column's free height */
-@media (min-width: 1200px) {
-  .replay-view {
-    flex: 1 1 0;
-    grid-template-rows: auto minmax(300px, 1fr);
-  }
-
-  .replay-frame {
-    max-height: none;
-    aspect-ratio: auto;
-  }
 }
 
 .footer {
