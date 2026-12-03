@@ -59,3 +59,11 @@ test("without a filter every round shows and there is no filter line", async () 
   expect(column(host, "Round")).toEqual(["1", "2", "3"]);
   expect(host.textContent).not.toContain("Showing");
 });
+
+test("says how many filtered rounds are in other formations", async () => {
+  const host = await render({ filter: { label: "melya to Mid", keys: ["g:2", "x:7", "x:9"] } });
+  expect(host.textContent).toContain("Showing 1 of 3 rounds · melya to Mid · 2 more in other formations");
+  document.body.innerHTML = "";
+  const inside = await render({ filter: { label: "no plant", keys: ["g:2"] } });
+  expect(inside.textContent).not.toContain("other formations");
+});

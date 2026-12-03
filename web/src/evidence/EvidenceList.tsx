@@ -17,11 +17,13 @@ type Props = {
 export function EvidenceList({ group, filter, selectedRound, labelledBy, onReplay, onClear }: Props) {
   const medoid = roundKey(group.medoid);
   const rows = filter ? group.members.filter((m) => filter.keys.includes(roundKey(m))) : group.members;
+  // pooled reaction keys can name rounds of other formations; say so rather than imply a short list is the whole set
+  const elsewhere = filter ? filter.keys.length - rows.length : 0;
   return (
     <>
       {filter && (
         <p className="filter-line">
-          <span className="meta">{`Showing ${rows.length} of ${group.members.length} rounds · ${filter.label}`}</span>
+          <span className="meta">{`Showing ${rows.length} of ${group.members.length} rounds · ${filter.label}${elsewhere > 0 ? ` · ${elsewhere} more in other formations` : ""}`}</span>
           <button type="button" className="clear chamfer-sm" onClick={onClear}>
             Clear filter
           </button>

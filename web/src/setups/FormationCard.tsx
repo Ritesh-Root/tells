@@ -162,7 +162,7 @@ export function FormationCard({
           ))}
         </span>
       )}
-      {selected && f.variants.length > 0 && (
+      {f.variants.length > 0 && (
         <ul className="variants" aria-label="Variants of this formation">
           {f.variants.map((v) => (
             <li key={v.setup_id}>

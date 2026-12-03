@@ -150,9 +150,13 @@ test("a how-it-lost button also selects its own formation", async () => {
   expect(onSelect).toHaveBeenCalledWith(null);
 });
 
-test("variants are listed only inside the selected card", async () => {
+test("variants are listed on every card, so selecting never changes a card's height", async () => {
   const f = formation({ variants: [variant(), variant({ setup_id: "2 A · 1 B · 2 C#2", rounds: 4 })] });
-  expect((await render(f)).querySelector(".variants")).toBeNull();
+  const idle = await render(f);
+  expect(idle.querySelectorAll(".variants > li")).toHaveLength(2);
+  expect(idle.querySelectorAll('.variants [aria-pressed="true"]')).toHaveLength(0);
+  const lostRows = await render(formation({ variants: [variant({ how_lost: lost })] }));
+  expect(lostRows.querySelector(".variants .how-lost")?.textContent).toContain("Lost 5:");
   document.body.innerHTML = "";
   const onSelect = vi.fn();
   const host = await render(f, { selected: true, variantId: "2 A · 1 B · 2 C#2", onSelect });
