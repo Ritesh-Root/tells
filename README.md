@@ -43,7 +43,7 @@ Before every match, coaches scrub hours of VODs to answer one question: **what d
     </td>
     <td width="50%" valign="top">
       <h3>Reactions</h3>
-      How a setup bends under pressure: who rotates when there is early contact on a site, and how often that player moves anyway. Each finding is checked against a no-contact base.
+      How a setup bends under pressure: who rotates when there is early contact on a site, and how often that player moves anyway. Each finding is checked against a no-contact base. Findings are screened at p &lt; 0.10 without correcting for how many combinations are tested, so treat them as leads: every one links to its rounds.
       <br><br><img src="docs/assets/reactions.jpg" alt="Reaction findings: on early A contact the Omen leaves B for A three of four times, without contact zero of eight">
     </td>
   </tr>

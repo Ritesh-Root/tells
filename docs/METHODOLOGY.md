@@ -4,7 +4,7 @@ Tells is a local, pre-match VALORANT scouting tool. It reads GRID match data, fi
 
 ## 1. The problem
 
-Before a match, coaches learn an opponent's defensive habits by scrubbing VODs round by round: where the five players stand when the round starts, how they shift once the attackers show up, and how those rounds were lost. That takes hours per opponent and map, and it ends in impressions with no counts behind them.
+Before a match, Cloud9's VALORANT coaches learn an opponent's defensive habits by scrubbing VODs round by round: where the five players stand when the round starts, how they shift once the attackers show up, and how those rounds were lost. That takes hours per opponent and map, and it ends in impressions with no counts behind them.
 
 Tells does the counting. A coach picks a team and a map and sees the team's recurring defensive formations, how often each one appears, how it lost, which players move after contact, and the actual rounds behind every number, each replayable in 2D.
 

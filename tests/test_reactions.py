@@ -46,7 +46,7 @@ def test_reaction_needs_a_base_of_three_rounds():
 
 
 def test_reaction_must_beat_base_by_fisher_test():
-    # 3/5 vs 2/6 is above the base by point estimate but one-sided Fisher p is about 0.28
+    # 3/5 vs 2/6 is above the base by point estimate but one-sided Fisher p is about 0.39
     assert _rounds([_group(3, 5), _group(2, 6, None)]) == []
 
 
