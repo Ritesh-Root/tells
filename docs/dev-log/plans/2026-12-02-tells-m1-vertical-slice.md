@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.14, uv, DuckDB, NumPy, SciPy, FastAPI, Uvicorn, pytest, ruff, httpx · Node, React, Vite, TypeScript, Vitest, Biome. Exact pins in Task 1 and Task 9.
 
-**Spec:** `docs/superpowers/specs/2026-12-02-tells-design.md` (approved 2026-12-02). Read sections 4, 5, 7.2 and 12 before any task.
+**Spec:** `docs/dev-log/specs/2026-12-02-tells-design.md` (approved 2026-12-02). Read sections 4, 5, 7.2 and 12 before any task.
 
 **Scope:** Milestone 1 only. Later milestones get their own plans after two-minute test #1 (spec section 11). Deferred on purpose: utility in setup clustering and landing estimates (M2), reactions, tells, attempts/counters (M2–M3), CI workflow (M2).
 
@@ -42,7 +42,7 @@ No code. Done when the next session runs inside Air.
 
 - [ ] **Step 1:** User launches PyCharm 2026.3.0.2, signs in, and activates a license (the trial or the student license for now; switch to the hackathon All Products Pack code when it arrives).
 - [ ] **Step 2:** Open `~/code/tells` as a project. Confirm Air is enabled (Agent Sessions tool window).
-- [ ] **Step 3:** In Agent Sessions, switch Claude to the terminal surface (Claude subscription), start a session in `~/code/tells`, and tell it: "Execute docs/superpowers/plans/2026-12-02-tells-m1-vertical-slice.md with superpowers:subagent-driven-development."
+- [ ] **Step 3:** In Agent Sessions, switch Claude to the terminal surface (Claude subscription), start a session in `~/code/tells`, and tell it: "Execute docs/dev-log/plans/2026-12-02-tells-m1-vertical-slice.md with superpowers:subagent-driven-development."
 - [ ] **Step 4:** In PyCharm settings, turn off JetBrains AI detailed data collection (needed before Junie ever touches the data).
 - [ ] **Step 5:** User states the copyright holder name for the MIT `LICENSE` and the GitHub account the repo will live on.
 
@@ -499,7 +499,7 @@ test("reason text replaces cards", async () => { /* mock getSetups → { setups:
 ### Task 11: Run configurations, quickstart and slice check
 
 **Files:**
-- Create: `.idea/runConfigurations/Ingest.xml`, `.idea/runConfigurations/Serve.xml`, `.idea/runConfigurations/Web_dev.xml`, `.idea/runConfigurations/pytest.xml`, `.idea/runConfigurations/Web_check.xml`, `docs/tests/two-minute-test-1.md`
+- Create: `.idea/runConfigurations/Ingest.xml`, `.idea/runConfigurations/Serve.xml`, `.idea/runConfigurations/Web_dev.xml`, `.idea/runConfigurations/pytest.xml`, `.idea/runConfigurations/Web_check.xml`, `docs/dev-log/tests/two-minute-test-1.md`
 - Modify: `README.md`
 
 - [ ] **Step 1:** Create the five run configurations in PyCharm (Run → Edit Configurations, "Store as project file"), then confirm each runs green from the IDE.
@@ -514,13 +514,13 @@ uv run tells serve       # opens http://127.0.0.1:8765
 
 Include the data-license note, the pinned data commit `af23558`, and the Riot notice.
 - [ ] **Step 3: Slice check.** On FlyQuest Red / Haven: confirm A/B/C site letters match the real map (user confirms; if mirrored, set `"flip": true` for haven in `callouts.json`), at least one setup card renders with evidence and interval, and three member rounds replay end to end.
-- [ ] **Step 4:** Write `docs/tests/two-minute-test-1.md`: setup (FlyQuest Red / Haven, fresh page), the two-minute timer, the question "What would you tell your players before this match, and which rounds convinced you?", and empty sections for the answer, rounds cited, what was confusing, and what was missing.
+- [ ] **Step 4:** Write `docs/dev-log/tests/two-minute-test-1.md`: setup (FlyQuest Red / Haven, fresh page), the two-minute timer, the question "What would you tell your players before this match, and which rounds convinced you?", and empty sections for the answer, rounds cited, what was confusing, and what was missing.
 - [ ] **Step 5:** Full check: `uv run ruff check . && uv run pytest -q && npm --prefix web run check` all pass; `scripts/check-no-data.sh` passes on `git ls-files`.
-- [ ] **Step 6: Commit** `.idea/runConfigurations/ README.md docs/tests/two-minute-test-1.md src/tells/data/callouts.json` — `chore: run configurations, quickstart, slice check`.
+- [ ] **Step 6: Commit** `.idea/runConfigurations/ README.md docs/dev-log/tests/two-minute-test-1.md src/tells/data/callouts.json` — `chore: run configurations, quickstart, slice check`.
 
 ---
 
 ### Task 12: Two-minute test #1 (user)
 
-- [ ] **Step 1:** The user runs the test exactly as written in `docs/tests/two-minute-test-1.md` and fills in the answers.
+- [ ] **Step 1:** The user runs the test exactly as written in `docs/dev-log/tests/two-minute-test-1.md` and fills in the answers.
 - [ ] **Step 2:** Orchestrator summarizes what the answers mean for Milestone 2 and writes the Milestone 2 plan from them.

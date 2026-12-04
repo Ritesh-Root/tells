@@ -16,7 +16,7 @@
 - React 19, Vite, TypeScript, Vitest, Biome.
 - No new dependencies.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-tells-m2-readable-setups-design.md`. Parent spec: `docs/superpowers/specs/2026-12-02-tells-design.md`. Theme: `docs/superpowers/specs/2026-12-03-tells-ui-redesign.md`. Test evidence: `docs/tests/two-minute-test-1.md`.
+**Spec:** `docs/dev-log/specs/2026-12-03-tells-m2-readable-setups-design.md`. Parent spec: `docs/dev-log/specs/2026-12-02-tells-design.md`. Theme: `docs/dev-log/specs/2026-12-03-tells-ui-redesign.md`. Test evidence: `docs/dev-log/tests/two-minute-test-1.md`.
 
 ## Global Constraints
 
@@ -423,7 +423,7 @@ it("placeTags keeps every tag when no position is free")
 
 **Files:**
 - Create: `scripts/measure_setups.py`. It prints aggregate numbers only: no team names, rounds or positions.
-- Modify: `docs/tests/two-minute-test-1.md` (a new dated "M2 part 1 measurements" section), and `src/tells/analysis/params.py` only if latency forces a lower `STABILITY_N`.
+- Modify: `docs/dev-log/tests/two-minute-test-1.md` (a new dated "M2 part 1 measurements" section), and `src/tells/analysis/params.py` only if latency forces a lower `STABILITY_N`.
 
 **Interfaces:**
 - Consumes: the API body via `create_app` and FastAPI's `TestClient`, or the analysis functions directly against the real cache, read-only.
@@ -441,7 +441,7 @@ The script reports, over team-maps with at least 60 defense rounds on maps that 
 
 ### After Task 8: proxy re-test (controller, not an implementer)
 
-Re-run the proxy two-minute test from `docs/tests/two-minute-test-1.md`, with the same brief and tool (`scratchpad/test1/brief.md`, `tb.mjs`):
+Re-run the proxy two-minute test from `docs/dev-log/tests/two-minute-test-1.md`, with the same brief and tool (`scratchpad/test1/brief.md`, `tb.mjs`):
 - Testers A and B use FlyQuest Red / Haven.
 - Tester C uses the team and map with the most defense rounds among 2-site maps where `site_letters_verified` is true.
 
@@ -449,7 +449,7 @@ Pass (spec 7): every answer names a formation with its share and one "how it los
 
 ### Task 9: Re-test fixes (web)
 
-Added after the proxy re-test (`docs/tests/two-minute-test-1.md`, "Proxy re-test after M2 part 1"). Spec 7 requires that no tester finds the share wording confusing; that criterion failed, and the other items below were reported by two or three testers.
+Added after the proxy re-test (`docs/dev-log/tests/two-minute-test-1.md`, "Proxy re-test after M2 part 1"). Spec 7 requires that no tester finds the share wording confusing; that criterion failed, and the other items below were reported by two or three testers.
 
 **Files:**
 - Modify: `web/src/setups/FormationCard.tsx`, `web/src/setups/FormationList.tsx`, `web/src/evidence/EvidenceList.tsx`, `web/src/App.tsx`, `web/src/replay/Replay.tsx`, `web/src/map/canvas.ts`, `web/src/styles.css`

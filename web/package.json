@@ -2,6 +2,7 @@
   "name": "tells-web",
   "private": true,
   "version": "0.0.0",
+  "description": "Tells web UI: VALORANT defensive setups, evidence and 2D round replay",
   "type": "module",
   "scripts": {
     "dev": "vite",

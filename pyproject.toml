@@ -6,6 +6,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = "==3.14.*"
+keywords = ["valorant", "esports", "scouting", "analytics", "grid", "duckdb"]
 dependencies = [
     "duckdb==2.0.1",
     "fastapi==0.165.0",
@@ -13,6 +14,10 @@ dependencies = [
     "numpy==2.5.5",
     "scipy==1.18.1",
 ]
+
+[project.urls]
+Repository = "https://github.com/Ritesh-Root/tells"
+Methodology = "https://github.com/Ritesh-Root/tells/blob/main/docs/METHODOLOGY.md"
 
 [project.scripts]
 tells = "tells.cli:main"

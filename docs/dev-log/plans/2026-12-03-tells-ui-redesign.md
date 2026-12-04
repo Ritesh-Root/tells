@@ -8,7 +8,7 @@
 
 **Tech Stack:** React 19.3.1, Vite 8.3.8, TypeScript 7.0.2, Vitest 5.1.2, Biome 2.6.9, Canvas 2D. New exact-pinned runtime deps: `@fontsource/barlow@5.3.0`, `@fontsource/barlow-condensed@5.3.0`, `@fontsource-variable/jetbrains-mono@5.3.0`. All three are audited: no install scripts, 0 advisories, OFL-1.1.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-tells-ui-redesign.md` (the M1 spec `docs/superpowers/specs/2026-12-02-tells-design.md` §7.3 still binds).
+**Spec:** `docs/dev-log/specs/2026-12-03-tells-ui-redesign.md` (the M1 spec `docs/dev-log/specs/2026-12-02-tells-design.md` §7.3 still binds).
 
 ## Global Constraints
 

@@ -15,6 +15,10 @@ stl-hackathon-2026-grid-starter/
 node_modules/
 dist/
 __pycache__/
+.pytest_cache/
+.ruff_cache/
+.worktrees/
+.superpowers/
 .DS_Store
 # IDE and tooling state
 .idea/*

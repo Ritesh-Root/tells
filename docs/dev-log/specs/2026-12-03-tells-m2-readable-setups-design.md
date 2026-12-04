@@ -1,6 +1,6 @@
 # Tells M2 part 1: readable setups for every team and map (design)
 
-Parent spec: `docs/superpowers/specs/2026-12-02-tells-design.md` (sections 7.1, 7.2 and 12 still hold; this doc narrows them for M2 part 1). Evidence: `docs/tests/two-minute-test-1.md`.
+Parent spec: `docs/dev-log/specs/2026-12-02-tells-design.md` (sections 7.1, 7.2 and 12 still hold; this doc narrows them for M2 part 1). Evidence: `docs/dev-log/tests/two-minute-test-1.md`.
 
 ## 1. Intent and why
 
@@ -151,7 +151,7 @@ The exact field names are the builder's call. The TS types in `web/src/api.ts` c
 - Coverage: across team-maps with at least 60 defense rounds, the median share of eligible rounds inside listed formations is at least 60% (this doc measured 69% with a stricter floor). Report the measured number.
 - Stability: report how many M1 setups survive the Jaccard ≥ 0.6 rule across all team-maps.
 - Latency: p95 under 2 s, as in 4.8.
-- Re-run the proxy two-minute test from `docs/tests/two-minute-test-1.md` with the same three roles and screens:
+- Re-run the proxy two-minute test from `docs/dev-log/tests/two-minute-test-1.md` with the same three roles and screens:
   - Testers A and B use FlyQuest Red / Haven, so the results compare with test #1.
   - Tester C uses the team and map with the most defense rounds among 2-site maps whose site letters are verified.
   - Pass: every tester's answer names a formation with its share and one "how it lost" fact, and no tester reports the layout jump or the share wording as confusing.
@@ -162,7 +162,7 @@ The exact field names are the builder's call. The TS types in `web/src/api.ts` c
 - Licensed data never leaves the machine and is never committed. Screenshots go only to the scratchpad.
 - Pinned exact versions. No new runtime dependency is expected; if one is needed, run the dependency audit first.
 - Copy: no reference project names, no AI attribution.
-- Theme: `docs/superpowers/specs/2026-12-03-tells-ui-redesign.md` tokens, fonts, shapes and motion budget.
+- Theme: `docs/dev-log/specs/2026-12-03-tells-ui-redesign.md` tokens, fonts, shapes and motion budget.
 - Keyboard order, accessible names and URL state rules from M1. The URL gains `formation` and `variant` (replacing `setup`). Old `setup=` links fall back to their formation.
 
 ## 9. Calls I made (check these)

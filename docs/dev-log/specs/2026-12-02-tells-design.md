@@ -8,11 +8,11 @@ Deadline: 2027-01-12 11:00 PT (target submission 2027-01-09)
 
 ## 1. Intent and why
 
-Win Category 1. Cloud9 says winners are picked "based on design and usability for Cloud9 staff", and scores five equal criteria: technological implementation (use of JetBrains tools), design, potential impact, quality of the idea, presentation (3-minute video).
+Build the Category 1 tool Cloud9 coaches would actually use. The brief values design and usability for Cloud9 staff, across five equal criteria: technological implementation (use of JetBrains tools), design, potential impact, quality of the idea, presentation (3-minute video).
 
 The problem Cloud9 states: before every match, VALORANT and Game Changers coaches scrub VODs by hand to find where opponents place utility and where their Operator player sets up. They want a visual tool (heatmaps, filters, hard numbers, sample sizes; explicitly not a chatbot) that turns GRID match data into tactical insight, ideally with anti-strat suggestions and self-scouting.
 
-Why a different angle: two Category 1 entries were already public on 2026-12-02 (SIGHTLINE, SiteSight). Between them they ship the whole featured blueprint: utility heatmaps with k/N counts, maps rebuilt from player positions, landing estimates fitted from damage events, Operator time windows, anti-strat cards, C9 self-scout and printable briefs. More entries will converge on the same list. The blueprint is the floor, not the win.
+Why a different angle: the featured blueprint (utility heatmaps with k/N counts, maps rebuilt from player positions, landing estimates fitted from damage events, Operator time windows, anti-strat cards, self-scouting and printable briefs) is easy to replicate, so many tools will converge on the same list. The blueprint is the floor, not the goal.
 
 Tells works at the level coaches think in: **whole-team setups and executes**, the **tells** that predict which one is coming, **what has beaten each one**, and **the actual rounds behind every number**, replayed in 2D so a coach can verify a claim without opening a VOD.
 
@@ -91,7 +91,7 @@ Environment
 
 ## 6. Approaches considered
 
-A. **Blueprint, best polish.** Build exactly the featured feature list, out-execute rivals on UX and video. Low risk. Two rival entries show the blueprint is easy to replicate, but that alone does not prove a simpler product scores worse; what decides it is whether a coach gets more from B in two minutes. Milestone 1 tests exactly that on a thin slice before the rest is built.
+A. **Blueprint, best polish.** Build exactly the featured feature list and out-execute on UX and video. Low risk. The blueprint is easy to replicate, but that alone does not prove a simpler product scores worse; what decides it is whether a coach gets more from B in two minutes. Milestone 1 tests exactly that on a thin slice before the rest is built.
 
 B. **Setup scout (chosen).** Group each opponent round into recurring whole-team setups (defense) and executes (attack); attach tells, counters and round-level evidence with 2D replay; keep the blueprint layers underneath; add self-scout predictability and roster carry-over. Higher novelty and coach relevance; risks are clustering quality and replay fidelity (replay verified feasible above).
 
@@ -227,7 +227,7 @@ Coach-tool aesthetic: dense but calm, dark-first, legible at a glance, built for
 Validation of setups, tells and counters
 - Automatic checks: cluster stability under resampling of whole series, separation between clusters, and that medoid rounds sit close to their members. A setup that fails stability is merged into its formation. Tells and counters must pass the later-match test before they are featured.
 - Builder review: every finding shown in the video is checked by replaying its rounds and confirming the description matches what the players did.
-- **Two-minute test** (end of Milestone 1, again in Milestone 3): a VALORANT player gets two minutes with the current build, then answers "What would you tell your players before this match, and which rounds convinced you?" The answers, not rival feature lists, decide where the next week goes. Testers: the user (active VALORANT player); optionally a higher-level player or Cloud9 staff via the Cloud9 Discord office hours for a pro-level read.
+- **Two-minute test** (end of Milestone 1, again in Milestone 3): a VALORANT player gets two minutes with the current build, then answers "What would you tell your players before this match, and which rounds convinced you?" The answers, not feature checklists, decide where the next week goes. Testers: the user (active VALORANT player); optionally a higher-level player or Cloud9 staff via the Cloud9 Discord office hours for a pro-level read.
 - Fallback rule: if fine-grained setups are not stable by Dec 20, ship formation-level setups only.
 
 Cut order if time runs short (first cut first; my call): roster carry-over → executes → scouting packet → self-scout predictability panel → counters beyond league-wide win rates. Never cut: setups (at least formation level) with opening and later snapshots, reactions, evidence drawer with 2D replay, utility heatmaps, Operator profiler, the two example insights, the video.
@@ -239,7 +239,7 @@ Cut order if time runs short (first cut first; my call): roster carry-over → e
 - Overfitting from searching many conditions, and one-series habits looking repeatable → discovery/test split by time, series-level resampling, series counts on every claim.
 - Early contact makes the opening snapshot very early (players still leaving spawn) → enforce a minimum time, flag such rounds, exclude them from clustering if they distort it.
 - Judges don't run it → the video and screenshots must carry the story; ask organizers about a judge-only demo.
-- Feature convergence with rivals → lead the video with setups, tells, counters and evidence replay.
+- Feature convergence with other tools → lead the video with setups, tells, counters and evidence replay.
 - License breach by accident → ignore rules, pre-commit and CI guards, no hosting.
 - JetBrains AI codes late or blocked by student license → Air with Claude subscription still covers the requirement.
 
