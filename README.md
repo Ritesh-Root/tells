@@ -107,7 +107,7 @@ docs/          methodology, tooling, development log, README assets
 
 ## Built with JetBrains
 
-Tells was built in PyCharm, with coding agents working inside JetBrains Air. Shared run configurations live in `.idea/runConfigurations/`, and HTTP Client requests for every endpoint are in `http/api.http`. [**TOOLING.md**](docs/TOOLING.md) explains which tool did what, including the parts that happened outside them. The design specs and the test-first plans the agents executed are in the [**development log**](docs/dev-log/).
+Tells was built in PyCharm, with coding agents working inside JetBrains Air. Shared run configurations live in `.idea/runConfigurations/`, and HTTP Client requests for every endpoint are in `http/api.http`. [**TOOLING.md**](docs/TOOLING.md) explains which tool did what, including the parts that happened outside them. [**AI_SHOWCASE.md**](docs/AI_SHOWCASE.md) tells the build story: the agent loop, and five moments where it caught real problems. The design specs and the test-first plans the agents executed are in the [**development log**](docs/dev-log/).
 
 ## Data and licensing
 
